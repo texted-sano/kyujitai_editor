@@ -243,7 +243,7 @@ i.dot.todo{background:var(--ink-faint)}
 .pv-cell .gl{line-height:1.2;white-space:nowrap}
 .pv-line{grid-column:1/-1;border-top:1px solid #e2e2e2;padding:8px 10px;font-size:20px;line-height:1.5;word-break:break-all}
 .pv-line .lb{display:block;font-size:11px;color:#474747;font-family:var(--ui)}
-.pv-text{min-height:160px;padding:12px 14px;outline:none;line-height:1.6;white-space:pre-wrap;word-break:break-all}
+.pv-text{min-height:120px;padding:12px 14px;outline:none;line-height:1.6;white-space:pre-wrap;word-break:break-all}
 .pv-note{font-size:11px;color:var(--ink-dim);padding:6px 10px;border-top:1px solid var(--line)}
 .lic-badge{display:inline-flex;align-items:center;min-height:18px;padding:0 7px;border-radius:999px;font-size:11px;font-weight:700;margin-left:6px;vertical-align:middle}
 .lic-badge.ok{background:var(--ok-soft);color:var(--ok-ink)}
@@ -528,7 +528,7 @@ a.link:hover{text-decoration:underline}
         </div>
         <div class="pv-tools">
           <select id="pvFont" title="比較するフォント（文章モードでは選択した文字に適用）"></select>
-          <input type="number" id="pvSize" min="6" max="200" step="1" value="40" title="文字サイズ（pt）"><span class="unit">pt</span>
+          <input type="number" id="pvSize" min="6" max="1638" step="1" value="40" title="文字サイズ（pt）"><span class="unit">pt</span>
           <button class="pv-tbtn" id="pvBold" title="太字"><b>B</b></button>
           <button class="pv-tbtn" id="pvItalic" title="斜体"><i>I</i></button>
           <button class="pv-tbtn" id="pvVert" title="縦書きで表示">縦</button>
@@ -2804,7 +2804,7 @@ class App{
   onKey(e,down){
     if(e.key==="Control"||e.key==="Meta") this.ctrlDown=down;
     if(e.key==="Alt"){ this.altDown=down; if(this.spaceDown) e.preventDefault(); }
-    if(["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName)){ this.editor.updateCursor(); return; }
+    if(["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName) || e.target.isContentEditable){ this.editor.updateCursor(); return; }
     // Space を押している間は手のひら（ボタンにフォーカスがあっても押されないよう、既定動作を止める）
     if(e.key===" "){ this.spaceDown=down; e.preventDefault(); this.editor.updateCursor(); return; }
     this.editor.updateCursor();
@@ -2920,7 +2920,7 @@ class App{
     // 選択範囲を覚えておく（セレクトや数値欄を操作すると選択が外れるため）
     document.addEventListener("selectionchange",()=>{
       const sel=window.getSelection(); if(!sel.rangeCount) return;
-      const r=sel.getRangeAt(0); if(this.$("pvText").contains(r.commonAncestorContainer)) P.range=r.cloneRange();
+      const r=sel.getRangeAt(0); if(this.$("pvText").contains(r.commonAncestorContainer)){ P.range=r.cloneRange(); this._pvSyncButtons(); }
     });
     this._renderPreviewFonts();
     this._renderPreview();
@@ -2970,7 +2970,7 @@ class App{
     // 見出しのダブルクリックで元の位置・大きさに戻す
     head.addEventListener("dblclick",e=>{ if(e.target.closest("button,input,select,label")) return; panel.style.left=panel.style.top=panel.style.width=panel.style.height=""; panel.style.right=""; try{ localStorage.removeItem("kj.pvBox"); }catch(err){} });
     // サイズ変更（CSS の resize）の結果を保存
-    new ResizeObserver(()=>{ if(panel.hidden) return; if(panel.style.width||panel.style.height) save(); }).observe(panel);
+    new ResizeObserver(()=>{ if(panel.hidden) return; if(panel.style.width||panel.style.height){ save(); if(!this._pv.fitting) this._pvFitText(); } }).observe(panel);
     window.addEventListener("resize",clamp);
   }
   togglePreview(force){
@@ -2979,6 +2979,7 @@ class App{
     if(show) this.schedulePreview(0);
   }
   _setPreviewMode(mode){
+    if(mode==="text" && this._pv.mode!=="text") this._pv.panelH=this.$("pvPanel").offsetHeight;
     this._pv.mode=mode;
     this.$("pvModeSeg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));
     this.$("pvChar").hidden=mode!=="char"; this.$("pvText").hidden=mode!=="text";
@@ -2987,6 +2988,8 @@ class App{
       : "文字を選択してから、フォント・サイズ・太字・斜体を指定できます（選択なしの場合は全体に適用）。";
     this.$("pvSize").value = mode==="char" ? (this._pv.charSize||40) : (this._pv.textSize||14);
     this._renderPreview();
+    if(mode==="text"){ requestAnimationFrame(()=>{ this._pvFitText(); this._pvSyncButtons(); }); }
+    else { this.$("pvBold").classList.toggle("on",!!this._pv.bold); this.$("pvItalic").classList.toggle("on",!!this._pv.italic); }
   }
   /** 比較用フォントの一覧：編集後／編集前／同梱フォント／Windows 付属（比較専用） */
   _renderPreviewFonts(){
@@ -3086,23 +3089,57 @@ class App{
     if(P.mode==="char"){
       if(kind==="bold") P.bold=!P.bold;
       if(kind==="italic") P.italic=!P.italic;
-      if(kind==="size") P.charSize=Math.max(6,Math.min(200,parseFloat(this.$("pvSize").value)||40));
+      if(kind==="size"){ P.charSize=Math.max(6,Math.min(1638,parseFloat(this.$("pvSize").value)||40)); this.$("pvSize").value=P.charSize; }
       this.$("pvBold").classList.toggle("on",!!P.bold); this.$("pvItalic").classList.toggle("on",!!P.italic);
       this._renderPreview(); return;
     }
     const t=this.$("pvText"); const r=P.range;
     const style={};
     if(kind==="font"){ const v=this.$("pvFont").value; style.fontFamily=await this._pvFamily(v); style.__pv=v; }
-    if(kind==="size"){ const v=Math.max(6,Math.min(200,parseFloat(this.$("pvSize").value)||14)); style.fontSize=v+"pt"; if(!r||r.collapsed) P.textSize=v; }
-    const applyTo=(el)=>{
-      if(kind==="bold") el.style.fontWeight = el.style.fontWeight==="bold"?"normal":"bold";
-      else if(kind==="italic") el.style.fontStyle = el.style.fontStyle==="italic"?"normal":"italic";
-      else { for(const k in style) if(k!=="__pv") el.style[k]=style[k]; if(style.__pv) el.dataset.pvfont=style.__pv; }
+    if(kind==="size"){ const v=Math.max(6,Math.min(1638,parseFloat(this.$("pvSize").value)||14)); this.$("pvSize").value=v; style.fontSize=v+"pt"; if(!r||r.collapsed){ P.textSize=v; P.textSizeUser=true; } }
+    // 太字・斜体は、いまの見た目（選択範囲の中に1字でも未適用があれば適用、すべて適用済みなら解除）で切り替える
+    const isOn=(el)=>{
+      const nodes=[el,...el.querySelectorAll("*")].filter(n=>[...n.childNodes].some(c=>c.nodeType===3&&c.textContent.trim()));
+      if(!nodes.length) return kind==="bold"?parseInt(getComputedStyle(el).fontWeight,10)>=600:getComputedStyle(el).fontStyle==="italic";
+      return nodes.every(n=>kind==="bold"?parseInt(getComputedStyle(n).fontWeight,10)>=600:getComputedStyle(n).fontStyle!=="normal");
     };
-    if(!r||r.collapsed||!t.contains(r.commonAncestorContainer)){ applyTo(t); return; }
+    const applyTo=(el)=>{
+      const kids=el.querySelectorAll("*");
+      if(kind==="bold"){ const on=!isOn(el); kids.forEach(k=>k.style.fontWeight=""); el.style.fontWeight=on?"bold":"normal"; }
+      else if(kind==="italic"){ const on=!isOn(el); kids.forEach(k=>k.style.fontStyle=""); el.style.fontStyle=on?"italic":"normal"; }
+      else { for(const k in style) if(k!=="__pv"){ el.style[k]=style[k]; kids.forEach(c=>c.style[k]=""); } if(style.__pv) el.dataset.pvfont=style.__pv; }
+    };
+    if(!r||r.collapsed||!t.contains(r.commonAncestorContainer)){ applyTo(t); this._pvSyncButtons(); return; }
     const span=document.createElement("span");
     span.appendChild(r.extractContents()); r.insertNode(span); applyTo(span);
     const sel=window.getSelection(); const nr=document.createRange(); nr.selectNodeContents(span); sel.removeAllRanges(); sel.addRange(nr); P.range=nr.cloneRange();
+    this._pvSyncButtons();
+  }
+  /** 文章モード：選択位置の書式に合わせて B / I ボタンの表示を切り替える */
+  _pvSyncButtons(){
+    const P=this._pv; if(!P||P.mode!=="text") return;
+    const t=this.$("pvText"); const r=P.range;
+    let el=r&&t.contains(r.startContainer)?r.startContainer:t; if(el.nodeType===3) el=el.parentElement;
+    const cs=getComputedStyle(el);
+    this.$("pvBold").classList.toggle("on",parseInt(cs.fontWeight,10)>=600);
+    this.$("pvItalic").classList.toggle("on",cs.fontStyle!=="normal");
+  }
+  /** 文章モード：文字サイズをプレビュー枠いっぱいになるよう自動で決める（サイズを手で変えるまで） */
+  _pvFitText(){
+    const P=this._pv, t=this.$("pvText"); if(!P||P.mode!=="text"||P.textSizeUser||t.hidden) return;
+    const panel=this.$("pvPanel"), body=t.parentElement;
+    if(P.fitting) return; P.fitting=true;
+    const lockH=!panel.style.height; if(lockH) panel.style.height=(P.panelH||Math.max(320,panel.offsetHeight))+"px";
+    if(!body.clientHeight){ if(lockH) panel.style.height=""; P.fitting=false; return; }
+    let lo=6, hi=400;
+    for(let i=0;i<14;i++){
+      const mid=(lo+hi)/2; t.style.fontSize=mid+"pt";
+      const fits=t.scrollHeight<=body.clientHeight && t.scrollWidth<=body.clientWidth;
+      if(fits) lo=mid; else hi=mid;
+    }
+    const v=Math.max(6,Math.floor(lo)); t.style.fontSize=v+"pt"; P.textSize=v; this.$("pvSize").value=v;
+    if(lockH) panel.style.height="";
+    P.fitting=false;
   }
 
   /* ---- 収録フォント（fonts フォルダ）のプルダウン ---- */
