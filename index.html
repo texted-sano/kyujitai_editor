@@ -196,6 +196,46 @@ i.dot.todo{background:var(--ink-faint)}
 .count-pill{display:inline-flex;align-items:center;min-height:22px;font-size:12px;font-weight:600;color:var(--ink-dim);background:var(--control);border-radius:999px;padding:0 10px;margin-right:6px;white-space:nowrap}
 
 /* ===== DROP / BANNER ===== */
+/* ===== PREVIEW（編集エリア右上のプレビュー） ===== */
+.pv{position:absolute;right:12px;top:12px;width:min(420px,calc(100% - 24px));max-height:calc(100% - 24px);display:flex;flex-direction:column;
+  background:var(--panel);color:var(--ink);border-radius:var(--radius-l);box-shadow:0 0 0 1px var(--line-strong),0 8px 28px rgba(0,0,0,.28);overflow:hidden;z-index:5}
+.pv[hidden],.pv-char[hidden],.pv-text[hidden]{display:none}
+.pv-head{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;background:var(--panel-2);border-bottom:1px solid var(--line);font-size:13px;font-weight:600}
+.pv-head .spacer{flex:1}
+.pv-status{font-size:11px;font-weight:400;color:var(--ink-dim)}
+.seg{display:inline-flex;gap:2px;padding:2px;border-radius:var(--radius);background:var(--control)}
+.seg button{min-height:26px;padding:2px 10px;border:none;border-radius:8px;background:transparent;color:var(--ink-dim);font-size:12px}
+.seg button:hover{background:var(--control);color:var(--ink)}
+.seg button[aria-pressed="true"],.seg button[aria-pressed="true"]:hover{background:var(--accent);color:var(--on-accent);font-weight:600}
+.pv-x{width:28px;height:28px;border:none;background:transparent;color:var(--ink-dim);border-radius:8px;font-size:14px}
+.pv-x:hover{background:var(--control-hover);color:var(--ink)}
+.pv-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--line)}
+.pv-tools select{min-height:28px;max-width:190px;background:var(--panel);border:1px solid var(--line-strong);color:var(--ink);border-radius:8px;padding:2px 6px;font-size:12px}
+.pv-tools input[type=number]{width:58px;min-height:28px;background:var(--panel);border:1px solid var(--line-strong);color:var(--ink);border-radius:8px;padding:2px 6px;font-size:12px;text-align:right}
+.pv-tools .unit{font-size:12px;color:var(--ink-dim)}
+.pv-tbtn{min-width:28px;min-height:28px;border:none;background:var(--control);color:var(--ink);border-radius:8px;font-size:13px;padding:0 8px}
+.pv-tbtn:hover{background:var(--control-hover)}
+.pv-tbtn.on{background:var(--accent);color:var(--on-accent)}
+.pv-body{overflow:auto;min-height:120px;background:#fff;color:#000}
+.pv-char{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+.pv-cell{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-right:1px solid #e2e2e2;min-width:0}
+.pv-cell:last-child{border-right:none}
+.pv-cell .lb{font-size:11px;color:#474747;font-family:var(--ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pv-cell .gl{line-height:1.2;white-space:nowrap}
+.pv-line{grid-column:1/-1;border-top:1px solid #e2e2e2;padding:8px 10px;font-size:20px;line-height:1.5;word-break:break-all}
+.pv-line .lb{display:block;font-size:11px;color:#474747;font-family:var(--ui)}
+.pv-text{min-height:160px;padding:12px 14px;outline:none;line-height:1.6;white-space:pre-wrap;word-break:break-all}
+.pv-note{font-size:11px;color:var(--ink-dim);padding:6px 10px;border-top:1px solid var(--line)}
+.lic-badge{display:inline-flex;align-items:center;min-height:18px;padding:0 7px;border-radius:999px;font-size:11px;font-weight:700;margin-left:6px;vertical-align:middle}
+.lic-badge.ok{background:var(--ok-soft);color:var(--ok-ink)}
+.lic-badge.warn{background:var(--warn-soft);color:var(--on-warn-soft)}
+.lic-badge.ng{background:var(--danger-soft);color:var(--danger)}
+.exp-row .val b.new{color:var(--edit-ink)}
+.lic-list{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--ink-dim);line-height:1.7}
+.lic-list li.ok::marker{content:"✓  ";color:var(--ok-ink)}
+.lic-list li.ng::marker{content:"✕  ";color:var(--danger)}
+.lic-list li.warn::marker{content:"!  ";color:var(--on-warn-soft)}
+
 /* 収録フォントのプルダウン（突合せ校正ツールの select と同じ見た目） */
 .preset-select{
   min-height:var(--h-control);width:100%;background:var(--panel);border:1px solid var(--line-strong);color:var(--ink);
@@ -397,6 +437,7 @@ a.link:hover{text-decoration:underline}
       <div class="trow">
         <button class="tbtn icon-only" id="btnFit" title="全体表示 (F)"><span class="ic">⛶</span></button>
         <button class="tbtn on" id="btnGuide" title="元字形ガイド"><span class="ic">▨</span></button>
+        <button class="tbtn on" id="btnPreview" title="プレビューの表示／非表示"><span class="ic">Aa</span><span class="tx">プレビュー</span></button>
       </div>
     </div>
   </div>
@@ -445,6 +486,31 @@ a.link:hover{text-decoration:underline}
     <section class="stage">
       <canvas id="stage"></canvas>
       <div class="hud" id="hud"></div>
+
+      <!-- ===== PREVIEW（実際のフォントとしての見え方） ===== -->
+      <div class="pv" id="pvPanel">
+        <div class="pv-head">
+          <span>プレビュー</span>
+          <div class="seg" id="pvModeSeg">
+            <button data-mode="char" aria-pressed="true">文字</button>
+            <button data-mode="text" aria-pressed="false">文章</button>
+          </div>
+          <span class="spacer"></span>
+          <span class="pv-status" id="pvStatus"></span>
+          <button class="pv-x" id="pvClose" title="プレビューを閉じる">✕</button>
+        </div>
+        <div class="pv-tools">
+          <select id="pvFont" title="比較するフォント（文章モードでは選択した文字に適用）"></select>
+          <input type="number" id="pvSize" min="6" max="200" step="1" value="40" title="文字サイズ（pt）"><span class="unit">pt</span>
+          <button class="pv-tbtn" id="pvBold" title="太字"><b>B</b></button>
+          <button class="pv-tbtn" id="pvItalic" title="斜体"><i>I</i></button>
+        </div>
+        <div class="pv-body">
+          <div class="pv-char" id="pvChar"></div>
+          <div class="pv-text" id="pvText" contenteditable="true" spellcheck="false" hidden></div>
+        </div>
+        <div class="pv-note" id="pvNote">編集内容を反映したフォントで表示しています。太字・斜体はWordと同じく自動生成の見え方です。</div>
+      </div>
     </section>
 
     <!-- ===== RIGHT : DONOR ===== -->
@@ -520,7 +586,9 @@ a.link:hover{text-decoration:underline}
           <h3>フォントの用意（収録フォント・起動方法）</h3>
           <p><b>収録フォントから選ぶ</b>：左上のプルダウンに、<span class="kbd">fonts</span> フォルダ内のフォントが太さごとに並びます。選ぶとそのまま編集用に読み込みます。GitHub版には再配布できる Noto Sans JP／Noto Serif JP／BIZ UD を同梱しています。</p>
           <p><b>ローカルで使う</b>：<span class="kbd">起動.bat</span> をダブルクリックすると、fonts フォルダを調べて一覧を作り、ブラウザでツールを開きます（index.html を直接開いた場合は「fonts フォルダを選ぶ」で同じことができます）。</p>
-          <p><b>Windows の標準フォント</b>（MS ゴシック／游ゴシック／游明朝／メイリオ／BIZ UD／UDデジタル教科書体／Century）は <span class="kbd">Windowsフォントを集める.bat</span> で <span class="kbd">fonts\windows</span> にコピーされます。Microsoft のフォントは再配布できないため、GitHub には置いていません。編集したフォントの配布も、元フォントのライセンスを確認してください。</p>
+          <p><b>Windows の標準フォント</b>（MS ゴシック／游ゴシック／游明朝／メイリオ など）は、Microsoft の規約で改変が認められていない（個人的な改変も不可）ため、編集用の一覧には出しません。右上の<b>プレビュー</b>で、編集中のフォントと並べて見え方を比べる用途に使えます（インストール済みのものを名前で参照）。</p>
+          <p><b>プレビュー</b>：編集エリア右上（リボン「表示」の「プレビュー」で表示／非表示）。<b>文字</b>モードは編集後・編集前・比較フォントを並べて表示、<b>文章</b>モードは自由に文章を打ち込み、選択した文字ごとにフォント・サイズ・太字・斜体を指定できます。</p>
+          <p><b>利用規約のチェック</b>：読み込んだフォントの著作権・ライセンス情報を調べ、書き出し画面で条件（OFL の予約フォント名など）と照合します。改変が認められていないフォントは書き出せません。</p>
           <p><b>FontForge の作業は不要になりました</b>：配布用の独自フォント名・スタイル（Regular）・コードページ（932）は、書き出し前の設定確認でまとめて設定できます。</p>
         </div>
 
@@ -724,6 +792,9 @@ a.link:hover{text-decoration:underline}
         <div class="exp-row"><label>フルネーム（TTF名4）</label><span class="val" id="expFullName">—</span></div>
         <div class="exp-row"><label>一意ID（TTF名3）</label><span class="val" id="expUniqueID">—</span></div>
         <div class="exp-row"><label>バージョン（TTF名5）</label><span class="val" id="expVersion">—</span></div>
+        <div class="exp-row"><label>日本語フォント名（TTF名1・日本語）</label><span class="val" id="expFamilyJaRow">—</span></div>
+        <div class="exp-row"><label>書き出すファイル名</label><span class="val" id="expFileName">—</span></div>
+        <div class="exp-row"><label>スタイルの目印（fsSelection / macStyle）</label><span class="val" id="expStyleBits">—</span></div>
         <div class="exp-row" id="expTypoFamRow" style="display:none"><label>優先ファミリー（TTF名16）</label><span class="val" id="expTypoFam">—</span></div>
         <div class="exp-row" id="expTypoSubRow" style="display:none"><label>優先スタイル（TTF名17）</label><span class="val" id="expTypoSubfam">—</span></div>
         <p class="exp-warn" id="expSubWarn">スタイルが <b>Regular</b> ではありません。下の「配布用の独自フォント名に書き換える」をONにすると Regular に揃えます。</p>
@@ -734,6 +805,11 @@ a.link:hover{text-decoration:underline}
           <p class="exp-warn" id="expNameWarn">英語名は半角英数字・スペース・ハイフンで入力してください。</p>
           <p class="exp-note">ONにすると、フォント名（TTF名1・4）、スタイル（TTF名2 = Regular）、一意ID（TTF名3）、PostScript名（TTF名6）を新しい名前で作り直します。以前は FontForge で手作業していた項目です。元フォントとの名前の衝突を避けるため、元と違う名前にしてください。著作権表示やライセンスの情報はそのまま残します。</p>
         </div>
+      </div>
+      <div class="exp-sec">
+        <h3>利用規約（ライセンス）の確認</h3>
+        <p class="exp-note" style="margin-top:0" id="expLicSummary">—</p>
+        <ul class="lic-list" id="expLicList"></ul>
       </div>
       <div class="exp-sec">
         <h3>一般情報・OS/2 主要項目（表示のみ）</h3>
@@ -857,6 +933,8 @@ const USER_SETTINGS = {
     ttcPick:(n)=>`このファイルには ${n} 書体が入っています（TTC）。編集する書体を選んでください。`,
     presetFetchFail:(f)=>`「${f}」を読み込めませんでした。ローカルで index.html を直接開いている場合は「起動.bat」から開くか、下のボタンで fonts フォルダを選んでください。`,
     presetDirPicked:(n)=>`fonts フォルダから ${n} 個のフォントを検出しました。`,
+    licenseNg:"このフォントは OS やアプリに付属する商用フォントのようです（Windows 付属フォントなど）。規約で改変が認められていないため、書き出しはできません。プレビューでの比較には使えます。",
+    licenseWarn:(l)=>`ライセンス：${l}。改変・配布してよいか、フォントの利用規約を確認してから使ってください。`,
     bitmapWarn:"このフォントには埋め込みビットマップ（小さい文字サイズ用の画像）があります。書き出し時に削除しないと、小さいサイズでは編集前の字形が表示されます（書き出し画面で既定で削除します）。",
     parseFail:"フォントを解析できませんでした。TrueType(.ttf)ファイルかご確認ください。",
     noGlyf:"glyfテーブルが見つかりません。TrueType輪郭のフォントではない可能性があります。",
@@ -1194,8 +1272,8 @@ class TTFFont{
   }
   _clone(cs){ return cs.map(c=>c.map(p=>({x:p.x,y:p.y,on:p.on}))); }
 
-  setEdited(gid, contours){ this.editedGlyphs.set(gid, this._round(contours)); }
-  clearEdited(gid){ this.editedGlyphs.delete(gid); }
+  setEdited(gid, contours){ this.editedGlyphs.set(gid, this._round(contours)); this.editVersion=(this.editVersion||0)+1; }
+  clearEdited(gid){ this.editedGlyphs.delete(gid); this.editVersion=(this.editVersion||0)+1; }
   _round(cs){ return cs.map(c=>c.map(p=>({x:Math.round(p.x),y:Math.round(p.y),on:!!p.on}))); }
 
   /* ---- TTC（フォントコレクション）: 1書体を単体TTFとして取り出す ---- */
@@ -1288,6 +1366,33 @@ class TTFFont{
       out.set(r.raw,headLen+sp); sp+=r.raw.length;
     });
     return out;
+  }
+  /** 書き換え後の名前（buildRenamedNameTable と同じ規則）。変更前→変更後の表示に使う */
+  static renamedValues(en,ja){
+    const ps=TTFFont.psNameFrom(en);
+    const d=new Date(), ymd=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;
+    return {family:en, subfamily:"Regular", fullName:en, psname:ps, uniqueID:`${ps};${ymd}`, familyJa:ja||"", fileName:ps+".ttf"};
+  }
+  /**
+   * フォントの利用規約を name テーブル（著作権・ライセンス・ベンダー）から判定する。
+   * level: ok=改変・配布可（条件付き） / warn=要確認 / ng=改変不可
+   */
+  licenseInfo(){
+    if(!this.tables["name"]) return {level:"warn",kind:"unknown",label:"ライセンス情報なし",rfn:[]};
+    const recs=TTFFont.readNameRecords(this.dv,this.tables["name"].offset);
+    const txt=id=>recs.filter(r=>r.nid===id).map(r=>r.str).join(" ");
+    const copyright=txt(0), trademark=txt(7), maker=txt(8)+" "+txt(9), license=txt(13)+" "+txt(14);
+    const all=[copyright,trademark,maker,license].join(" ");
+    const rfn=[];
+    const re=/Reserved Font Names?\s*[:：]?\s*((?:["'“‘][^"'”’]+["'”’](?:\s*(?:,|and)\s*)?)+)/gi; let m;
+    while((m=re.exec(copyright+" "+license))){ for(const q of m[1].matchAll(/["'“‘]([^"'”’]+)["'”’]/g)) rfn.push(q[1].trim()); }
+    if(/Open Font License|scripts\.sil\.org\/OFL|openfontlicense\.org/i.test(license))
+      return {level:"ok",kind:"ofl",label:"SIL Open Font License 1.1",rfn:[...new Set(rfn)],copyright};
+    if(/IPA Font License|IPAフォントライセンス/i.test(all))
+      return {level:"warn",kind:"ipa",label:"IPAフォントライセンス",rfn:["IPA"],copyright};
+    if(/Microsoft|Monotype|Morisawa|モリサワ|JIYUKOBO|字游工房|Ricoh|DynaComware|TypeBank|Adobe Systems Incorporated|Apple Inc|Fontworks|Iwata/i.test(all) || /^(MS|MSFT|MONO|MRSW|ADBE|APPL|RICO|DYNA)\s*$/.test((this.readFontInfo().achVendID||"").trim()))
+      return {level:"ng",kind:"commercial",label:"OS／アプリ付属などの商用フォント",rfn:[],copyright};
+    return {level:"warn",kind:"unknown",label:"ライセンス不明",rfn:[],copyright};
   }
   hasEmbeddedBitmaps(){ return !!(this.tables["EBDT"]||this.tables["EBLC"]||this.tables["bdat"]||this.tables["bloc"]); }
 
@@ -1439,13 +1544,20 @@ const FONT_CATALOG = {
     [/^BIZUDMincho-(\w+)\.ttf$/i,"BIZ UD明朝"]
   ],
   weightOrder:["Thin","ExtraLight","Light","DemiLight","標準","Regular","Medium","SemiBold","DemiBold","Bold","ExtraBold","Black"],
+  // Windows 付属フォント：Microsoft の規約で改変不可（プレビューの比較専用。CSS のフォント名で参照）
+  systemFonts:[
+    ["游ゴシック","Yu Gothic"],["游ゴシック Medium","Yu Gothic Medium"],["游明朝","Yu Mincho"],
+    ["MS ゴシック","MS Gothic"],["MS 明朝","MS Mincho"],["メイリオ","Meiryo"],
+    ["BIZ UDゴシック（Windows）","BIZ UDGothic"],["BIZ UD明朝（Windows）","BIZ UDMincho Medium"],
+    ["UDデジタル教科書体","UD Digi Kyokasho N-R"],["Century","Century"]
+  ],
   describe(path){
     const file=path.split("/").pop(), dir=path.includes("/")?path.slice(0,path.lastIndexOf("/")):"";
     const w=this.windowsFiles[file.toLowerCase()];
-    if(w) return {path,group:w[0],label:w[1],prefer:w[2]||""};
-    for(const [re,group] of this.patterns){ const m=file.match(re); if(m) return {path,group,label:m[1],prefer:""}; }
+    if(w) return {path,group:w[0],label:w[1],prefer:w[2]||"",license:"windows"};
+    for(const [re,group] of this.patterns){ const m=file.match(re); if(m) return {path,group,label:m[1],prefer:"",license:"ofl"}; }
     const group = dir.startsWith("converted") ? "OTFから変換したフォント" : (dir ? `その他（fonts/${dir}）` : "その他");
-    return {path,group,label:file,prefer:""};
+    return {path,group,label:file,prefer:"",license:"unknown"};
   }
 };
 
@@ -2173,6 +2285,7 @@ class App{
     this.$("expRename").addEventListener("change",()=>this._syncRenameUI());
     for(const id of ["expNewFamily","expNewFamilyJa"]) this.$(id).addEventListener("input",()=>this._evalExportWarnings());
     this.initPresets();
+    this._initPreview();
     this._dnd();
     this.$("targetLoad").onclick=()=>this.openTarget();
     this.$("targetInput").addEventListener("keydown",e=>{ if(e.key==="Enter") this.openTarget(); });
@@ -2367,7 +2480,7 @@ class App{
   }
   _applyGlyphState(gid,snap){
     if(!snap||snap.contours===null){ this.font.clearEdited(gid); this.recipes.delete(gid); }
-    else { this.font.editedGlyphs.set(gid,snap.contours.map(c=>c.map(p=>({...p})))); if(snap.recipe) this.recipes.set(gid,snap.recipe); else this.recipes.delete(gid); }
+    else { this.font.editVersion=(this.font.editVersion||0)+1; this.font.editedGlyphs.set(gid,snap.contours.map(c=>c.map(p=>({...p})))); if(snap.recipe) this.recipes.set(gid,snap.recipe); else this.recipes.delete(gid); }
   }
   _reloadTargetFromFont(gid){
     const cp=this._cpForGid(gid);
@@ -2401,6 +2514,158 @@ class App{
     return this.loadFontBuffer(file.name,buf,opts);
   }
 
+  /* ---- プレビュー（編集中のフォントを実際のフォントとして表示） ---- */
+  _initPreview(){
+    this._pv={mode:"char", editFamily:null, origFamily:null, version:-1, seq:0, loaded:new Map(), timer:0};
+    const P=this._pv;
+    this.$("btnPreview").onclick=()=>this.togglePreview();
+    this.$("pvClose").onclick=()=>this.togglePreview(false);
+    this.$("pvModeSeg").querySelectorAll("button").forEach(b=>b.onclick=()=>this._setPreviewMode(b.dataset.mode));
+    this.$("pvText").innerHTML="旧字体の確認：國學・體育・氣象・櫻花・醫學・廣島・澤田<br>Kyujitai Preview 0123456789 あいうえお アイウエオ";
+    // 文章モードの書式ボタンは、押してもテキストの選択が外れないようにする
+    for(const id of ["pvBold","pvItalic"]) this.$(id).addEventListener("mousedown",e=>e.preventDefault());
+    this.$("pvBold").onclick=()=>this._pvApply("bold");
+    this.$("pvItalic").onclick=()=>this._pvApply("italic");
+    this.$("pvSize").addEventListener("change",()=>this._pvApply("size"));
+    this.$("pvFont").addEventListener("change",()=>this._pvApply("font"));
+    // 選択範囲を覚えておく（セレクトや数値欄を操作すると選択が外れるため）
+    document.addEventListener("selectionchange",()=>{
+      const sel=window.getSelection(); if(!sel.rangeCount) return;
+      const r=sel.getRangeAt(0); if(this.$("pvText").contains(r.commonAncestorContainer)) P.range=r.cloneRange();
+    });
+    this._renderPreviewFonts();
+    this._renderPreview();
+  }
+  togglePreview(force){
+    const panel=this.$("pvPanel"); const show=force!=null?force:panel.hidden;
+    panel.hidden=!show; this.$("btnPreview").classList.toggle("on",show);
+    if(show) this.schedulePreview(0);
+  }
+  _setPreviewMode(mode){
+    this._pv.mode=mode;
+    this.$("pvModeSeg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));
+    this.$("pvChar").hidden=mode!=="char"; this.$("pvText").hidden=mode!=="text";
+    this.$("pvNote").textContent = mode==="char"
+      ? "編集内容を反映したフォントで表示しています。太字・斜体はWordと同じく自動生成の見え方です。"
+      : "文字を選択してから、フォント・サイズ・太字・斜体を指定できます（選択なしの場合は全体に適用）。";
+    this.$("pvSize").value = mode==="char" ? (this._pv.charSize||40) : (this._pv.textSize||14);
+    this._renderPreview();
+  }
+  /** 比較用フォントの一覧：編集後／編集前／同梱フォント／Windows 付属（比較専用） */
+  _renderPreviewFonts(){
+    const sel=this.$("pvFont"); const cur=sel.value;
+    const opt=(v,t)=>`<option value="${v.replace(/"/g,"&quot;")}">${t}</option>`;
+    let h=`<optgroup label="編集中のフォント">${opt("@edit","編集後（書き出しイメージ）")}${opt("@orig","編集前（元のフォント）")}</optgroup>`;
+    const paths=(this._presetPaths||[]).filter(p=>FONT_CATALOG.describe(p).license!=="windows");
+    if(paths.length) h+=`<optgroup label="同梱フォント">${paths.map(p=>{ const d=FONT_CATALOG.describe(p); return opt("file:"+p,`${d.group.replace(/（.*?）$/,"")} ${d.label}`); }).join("")}</optgroup>`;
+    h+=`<optgroup label="Windows 付属（比較専用・インストール済みの場合）">${FONT_CATALOG.systemFonts.map(([ja,css])=>opt("sys:"+css,ja)).join("")}</optgroup>`;
+    sel.innerHTML=h; sel.value=cur||(this._pv&&this._pv.mode==="text"?"@edit":"sys:Yu Gothic");
+    if(!sel.value) sel.value="@orig";
+  }
+  /** 選択値 → CSS の font-family（同梱フォントは必要になったときに読み込む） */
+  async _pvFamily(v){
+    const P=this._pv;
+    if(v==="@edit") return P.editFamily?`"${P.editFamily}"`:"sans-serif";
+    if(v==="@orig") return P.origFamily?`"${P.origFamily}"`:"sans-serif";
+    if(v.startsWith("sys:")) return `"${v.slice(4)}"`;
+    if(v.startsWith("file:")){
+      const path=v.slice(5);
+      if(!P.loaded.has(path)){
+        try{
+          let buf;
+          if(this._dirFiles&&this._dirFiles.has(path)) buf=await this._dirFiles.get(path).arrayBuffer();
+          else { const res=await fetch("fonts/"+path.split("/").map(encodeURIComponent).join("/")); if(!res.ok) throw 0; buf=await res.arrayBuffer(); }
+          const fam="kjPv_"+P.loaded.size; const ff=new FontFace(fam,buf); await ff.load(); document.fonts.add(ff); P.loaded.set(path,fam);
+        }catch(e){ return "sans-serif"; }
+      }
+      return `"${P.loaded.get(path)}"`;
+    }
+    return "sans-serif";
+  }
+  /** 編集内容が変わったらフォントを作り直す（連続操作中は待ってから1回だけ） */
+  schedulePreview(delay=500){
+    if(!this._pv||this.$("pvPanel").hidden) return;
+    clearTimeout(this._pv.timer);
+    this._pv.timer=setTimeout(()=>this._rebuildPreviewFont(),delay);
+  }
+  async _rebuildPreviewFont(){
+    const P=this._pv; const f=this.font;
+    if(!f){ this._renderPreview(); return; }
+    if(P.fontRef!==f){
+      // 元のフォント（編集前）を登録
+      P.fontRef=f; P.version=-1;
+      try{ const fam="kjOrig_"+(++P.seq); const ff=new FontFace(fam,f.buf.slice(0)); await ff.load(); document.fonts.add(ff); P.origFamily=fam; }catch(e){ P.origFamily=null; }
+    }
+    const ver=f.editVersion||0;
+    if(ver!==P.version){
+      this.$("pvStatus").textContent="更新中…";
+      try{
+        // 名前の書き換え等は付けず、輪郭だけ差し替えたフォントを作る
+        const keep=[f.renameTo,f.dropBitmaps,f.infoOverrides]; f.renameTo=null; f.dropBitmaps=false; f.infoOverrides=null;
+        let out; try{ out=f.export(); } finally { [f.renameTo,f.dropBitmaps,f.infoOverrides]=keep; }
+        const fam="kjEdit_"+(++P.seq); const ff=new FontFace(fam,out.buffer.slice(out.byteOffset,out.byteOffset+out.byteLength));
+        await ff.load(); document.fonts.add(ff);
+        const old=P.editFace; P.editFace=ff; P.editFamily=fam; P.version=ver;
+        if(old) document.fonts.delete(old);
+        this.$("pvStatus").textContent="";
+      }catch(e){ this.$("pvStatus").textContent="プレビューを作れませんでした"; }
+      // 文章モードの「編集後」指定箇所を新しいフォントに差し替える
+      this.$("pvText").querySelectorAll("[data-pvfont='@edit']").forEach(el=>el.style.fontFamily=`"${P.editFamily}"`);
+      this.$("pvText").querySelectorAll("[data-pvfont='@orig']").forEach(el=>el.style.fontFamily=P.origFamily?`"${P.origFamily}"`:"sans-serif");
+      this._applyTextBase();
+    }
+    this._renderPreview();
+  }
+  _applyTextBase(){
+    const P=this._pv, t=this.$("pvText");
+    if(!t.style.fontFamily || t.dataset.pvfont==="@edit"){ t.dataset.pvfont="@edit"; t.style.fontFamily=P.editFamily?`"${P.editFamily}"`:"sans-serif"; }
+    if(!t.style.fontSize) t.style.fontSize=(P.textSize||14)+"pt";
+  }
+  async _renderPreview(){
+    const P=this._pv; if(!P) return;
+    if(P.mode!=="char") { this._applyTextBase(); return; }
+    const box=this.$("pvChar");
+    if(!this.font){ box.innerHTML=`<div class="pv-line">フォントを読み込むと、ここに実際の表示が出ます。</div>`; return; }
+    const ch=this.targetChar||"";
+    const size=P.charSize||40;
+    const st=`font-size:${size}pt;${P.bold?"font-weight:bold;":""}${P.italic?"font-style:italic;":""}`;
+    const cmpV=this.$("pvFont").value||"sys:Yu Gothic";
+    const cmpFam=await this._pvFamily(cmpV);
+    const cmpLabel=this.$("pvFont").selectedOptions[0]?this.$("pvFont").selectedOptions[0].textContent:"比較";
+    const esc=v=>v.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+    const chars=this._previewChars();
+    box.innerHTML = `
+      <div class="pv-cell"><span class="lb">編集後</span><span class="gl" style="font-family:${P.editFamily?`'${P.editFamily}'`:"sans-serif"};${st}">${esc(ch)||"—"}</span></div>
+      <div class="pv-cell"><span class="lb">編集前</span><span class="gl" style="font-family:${P.origFamily?`'${P.origFamily}'`:"sans-serif"};${st}">${esc(ch)||"—"}</span></div>
+      <div class="pv-cell"><span class="lb" title="${esc(cmpLabel)}">${esc(cmpLabel)}</span><span class="gl" style="font-family:${cmpFam.replace(/"/g,"'")};${st}">${esc(ch)||"—"}</span></div>
+      ${chars?`<div class="pv-line"><span class="lb">編集リストの字（編集後）</span><span style="font-family:${P.editFamily?`'${P.editFamily}'`:"sans-serif"};${P.bold?"font-weight:bold;":""}${P.italic?"font-style:italic;":""}">${esc(chars)}</span></div>`:""}`;
+  }
+  _previewChars(){ return (this.worklist||[]).map(cp=>String.fromCodePoint(cp)).join(""); }
+  /** 書式の適用：文字モードは表示全体、文章モードは選択範囲（選択なしなら全体） */
+  async _pvApply(kind){
+    const P=this._pv;
+    if(P.mode==="char"){
+      if(kind==="bold") P.bold=!P.bold;
+      if(kind==="italic") P.italic=!P.italic;
+      if(kind==="size") P.charSize=Math.max(6,Math.min(200,parseFloat(this.$("pvSize").value)||40));
+      this.$("pvBold").classList.toggle("on",!!P.bold); this.$("pvItalic").classList.toggle("on",!!P.italic);
+      this._renderPreview(); return;
+    }
+    const t=this.$("pvText"); const r=P.range;
+    const style={};
+    if(kind==="font"){ const v=this.$("pvFont").value; style.fontFamily=await this._pvFamily(v); style.__pv=v; }
+    if(kind==="size"){ const v=Math.max(6,Math.min(200,parseFloat(this.$("pvSize").value)||14)); style.fontSize=v+"pt"; if(!r||r.collapsed) P.textSize=v; }
+    const applyTo=(el)=>{
+      if(kind==="bold") el.style.fontWeight = el.style.fontWeight==="bold"?"normal":"bold";
+      else if(kind==="italic") el.style.fontStyle = el.style.fontStyle==="italic"?"normal":"italic";
+      else { for(const k in style) if(k!=="__pv") el.style[k]=style[k]; if(style.__pv) el.dataset.pvfont=style.__pv; }
+    };
+    if(!r||r.collapsed||!t.contains(r.commonAncestorContainer)){ applyTo(t); return; }
+    const span=document.createElement("span");
+    span.appendChild(r.extractContents()); r.insertNode(span); applyTo(span);
+    const sel=window.getSelection(); const nr=document.createRange(); nr.selectNodeContents(span); sel.removeAllRanges(); sel.addRange(nr); P.range=nr.cloneRange();
+  }
+
   /* ---- 収録フォント（fonts フォルダ）のプルダウン ---- */
   initPresets(){
     const m=window.FONT_MANIFEST;
@@ -2413,7 +2678,12 @@ class App{
     head.textContent=paths.length?"収録フォントから選ぶ…":"収録フォントが見つかりません";
     sel.appendChild(head);
     const groups=new Map();
-    for(const p of paths){ const d=FONT_CATALOG.describe(p); if(!groups.has(d.group)) groups.set(d.group,[]); groups.get(d.group).push(d); }
+    let skipped=0;
+    for(const p of paths){
+      const d=FONT_CATALOG.describe(p);
+      if(d.license==="windows"){ skipped++; continue; }   // 改変不可のため編集用の一覧には出さない
+      if(!groups.has(d.group)) groups.set(d.group,[]); groups.get(d.group).push(d);
+    }
     const order=FONT_CATALOG.weightOrder, rank=l=>{ const i=order.indexOf(l); return i<0?999:i; };
     for(const [g,items] of groups){
       const og=document.createElement("optgroup"); og.label=g;
@@ -2422,9 +2692,11 @@ class App{
       sel.appendChild(og);
     }
     this._presetPaths=paths;
+    if(this._pv) this._renderPreviewFonts();
     const hint=this.$("presetHint");
     if(!paths.length) hint.innerHTML=`fonts フォルダの一覧（manifest.js）が見つかりません。<a class="link" href="#" id="presetPickDir">fonts フォルダを選ぶ</a>`;
-    else hint.innerHTML=`fonts フォルダ内の ${paths.length} 個のフォントを表示しています。選ぶとそのまま編集用に読み込みます。`;
+    else hint.innerHTML=`fonts フォルダ内の ${paths.length-skipped} 個のフォントを表示しています。選ぶとそのまま編集用に読み込みます。`
+      +(skipped?`（Windows 付属フォント ${skipped} 個は規約上編集できないため、プレビューの比較専用です）`:"");
     const a=this.$("presetPickDir"); if(a) a.onclick=(e)=>{ e.preventDefault(); this.$("fontDirInput").click(); };
   }
   pickFontDir(files){
@@ -2496,9 +2768,13 @@ class App{
       this.recipes=new Map(); this.history.reset(); this.worklist=[]; this.gaijiMap=new Map();
       this.exportInfo=null; this.exportOpts=null;
       this.$("fileState").textContent=name;
+      this.schedulePreview(0);
       let msg=`<div class="banner ok" style="margin-top:10px">${USER_SETTINGS.strings.fontOk(name,this.font.numGlyphs)}</div>`;
       if(this.font.isVariable) msg+=`<div class="banner warn" style="margin-top:8px">${USER_SETTINGS.strings.variableWarn}</div>`;
       if(this.font.hasEmbeddedBitmaps()) msg+=`<div class="banner warn" style="margin-top:8px">${USER_SETTINGS.strings.bitmapWarn}</div>`;
+      const lic=this.font.licenseInfo();
+      if(lic.level==="ng") msg+=`<div class="banner err" style="margin-top:8px">${USER_SETTINGS.strings.licenseNg}</div>`;
+      else if(lic.level==="warn") msg+=`<div class="banner warn" style="margin-top:8px">${USER_SETTINGS.strings.licenseWarn(lic.label)}</div>`;
       this.$("fontBanner").innerHTML=msg;
       this.$("exportBtn").disabled=false;
       this.$("exportGaijiBtn").disabled=false;
@@ -2697,6 +2973,7 @@ class App{
     this.refreshEdited();
   }
   syncPanels(){
+    this.schedulePreview();
     this.$("replaceWhole").disabled=!(this.donorContours.length && this.targetGid>=0);
     this.$("copyParts").disabled=!(this.donorSel.size && this.targetGid>=0);
     const hasGlyph=this.targetGid>=0 && !!this.editor.upm;
@@ -2707,6 +2984,7 @@ class App{
     this.editor._hud();
   }
   refreshEdited(){
+    this.schedulePreview();
     const list=this.$("editedList");
     if(!this.font){ this.$("countPill").textContent="編集 0 字"; list.innerHTML=`<div class="empty">「対象の文字」で漢字を入力して開くと、ここに並びます</div>`; return; }
     const rev=this._editedReverseMap();
@@ -2832,8 +3110,66 @@ class App{
     }
     this._evalExportWarnings();
   }
+  /** 名前の行を「変更前 ⇒ 変更後」で表示する */
+  _renderRenamePreview(){
+    const info=this._expInfo; if(!info) return;
+    const on=this.$("expRename").checked;
+    const en=this.$("expNewFamily").value.trim().replace(/\s+/g," "), ja=this.$("expNewFamilyJa").value.trim();
+    const nv=on && this._validEnName(en) ? TTFFont.renamedValues(en,ja) : null;
+    const esc=v=>String(v==null||v===""?"（未設定）":v).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+    const row=(id,oldV,newV)=>{ this.$(id).innerHTML = nv && newV!=null && String(oldV)!==String(newV) ? `${esc(oldV)} ⇒ <b class="new">${esc(newV)}</b>` : esc(oldV); };
+    row("expPsname",info.psname,nv&&nv.psname);
+    row("expFamily",info.family,nv&&nv.family);
+    row("expSubfamily",info.subfamily,nv&&nv.subfamily);
+    row("expFullName",info.fullName,nv&&nv.fullName);
+    row("expUniqueID",info.uniqueID,nv&&nv.uniqueID);
+    const jaNew = nv ? (nv.familyJa || (info.familyJa ? "（削除）" : null)) : null;
+    row("expFamilyJaRow",info.familyJa,jaNew);
+    if(nv){ this.$("expTypoFam").innerHTML=`${esc(info.typoFamily)} ⇒ <b class="new">（削除）</b>`; this.$("expTypoSubfam").innerHTML=`${esc(info.typoSubfamily)} ⇒ <b class="new">（削除）</b>`; }
+    else { this.$("expTypoFam").textContent=info.typoFamily||""; this.$("expTypoSubfam").textContent=info.typoSubfamily||""; }
+    const oldFile=(this.fontName||"font").replace(/\.[^.]+$/,"")+"-edited-（日時）.ttf";
+    this.$("expFileName").innerHTML = nv ? `${esc(oldFile)} ⇒ <b class="new">${esc(nv.fileName)}</b>` : esc(oldFile);
+    const willReg=this.$("expSetRegular").checked;
+    const oldBits=`Regular=${info.isRegularBit?"○":"×"} Bold=${info.isBold?"○":"×"} Italic=${info.isItalic?"○":"×"}`;
+    const newBits=willReg?`Regular=○ Bold=× Italic=×`:oldBits;
+    this.$("expStyleBits").innerHTML = newBits!==oldBits ? `${esc(oldBits)} ⇒ <b class="new">${esc(newBits)}</b>` : esc(oldBits);
+  }
+  /** ライセンスの条件を書き出し設定と照合する。改変不可のフォントは書き出しを止める */
+  _renderLicenseChecks(){
+    const lic=this.font.licenseInfo(); const items=[];
+    const on=this.$("expRename").checked, en=this.$("expNewFamily").value.trim(), ja=this.$("expNewFamilyJa").value.trim();
+    const badge={ok:"ok",warn:"warn",ng:"ng"}[lic.level];
+    let summary=`<b>${lic.label}</b><span class="lic-badge ${badge}">${lic.level==="ok"?"改変・配布可（条件あり）":lic.level==="ng"?"改変不可":"要確認"}</span>`;
+    let blocked=false;
+    if(lic.kind==="ofl"){
+      const hit=lic.rfn.filter(r=>on && (en+" "+ja).toLowerCase().includes(r.toLowerCase()));
+      items.push(hit.length?["ng",`新しい名前に予約フォント名（Reserved Font Name）「${hit.join("、")}」が含まれています。OFLでは改変版に使えません。`]
+        :["ok",`予約フォント名（Reserved Font Name）${lic.rfn.length?"「"+lic.rfn.join("、")+"」":"の指定なし"}を新しい名前に使っていない`]);
+      if(hit.length) blocked=true;
+      items.push(on?["ok","元フォントと別の名前にしている（OFLが推奨する改変版の扱い）"]:["warn","元フォントと同じ名前のまま書き出します。改変版は独自名にすることを推奨します。"]);
+      items.push(["ok","著作権表示（TTF名0）とライセンス（TTF名13・14）はそのまま残す"]);
+      items.push(["warn","配布するときは OFL のまま配布する（ライセンス文を添付。フォント単体での販売は不可）"]);
+    } else if(lic.kind==="ipa"){
+      const hit=on && /IPA/i.test(en+" "+ja);
+      items.push(hit?["ng","派生フォントの名前に「IPA」を含めることはできません。"]:["ok","新しい名前に「IPA」を含めていない"]);
+      items.push(["warn","配布時は IPAフォントライセンスの条件（派生元の明示・ライセンス文の添付など）に従う"]);
+      if(hit) blocked=true;
+    } else if(lic.kind==="commercial"){
+      items.push(["ng","OS／アプリ付属などの商用フォントは、改変や改変版の書き出しが規約で認められていません（例：Windows 付属フォントは個人的な改変も不可）。"]);
+      blocked=true;
+    } else {
+      items.push(["warn","ライセンスを判定できませんでした。改変・配布が許可されているか、フォントの利用規約を確認してください。"]);
+    }
+    if(lic.copyright) items.push(["ok",`著作権表示：${lic.copyright.replace(/[&<>]/g,"")}`]);
+    this.$("expLicSummary").innerHTML=summary;
+    this.$("expLicList").innerHTML=items.map(([c,t])=>`<li class="${c}">${t}</li>`).join("");
+    this.$("expConfirm").disabled=blocked;
+    this._licBlocked=blocked;
+  }
   _evalExportWarnings(){
     const info=this._expInfo; if(!info) return;
+    this._renderRenamePreview();
+    this._renderLicenseChecks();
     const wa=parseInt(this.$("expWinAsc").value,10), wd=parseInt(this.$("expWinDesc").value,10);
     const ink=this._expInk||{top:info.yMax,bottom:info.yMin};
     const ascBad=info.hasOS2 && !isNaN(wa) && wa<ink.top;
@@ -2990,6 +3326,7 @@ class App{
     return info;
   }
   runExport(){
+    if(this._licBlocked) return;
     if(this.$("expRename").checked && !this._validEnName(this.$("expNewFamily").value)){ this._evalExportWarnings(); this.$("expNewFamily").focus(); return; }
     const info=this._gatherExportInfo();
     this.exportInfo=info;
