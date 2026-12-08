@@ -214,6 +214,10 @@ i.dot.todo{background:var(--ink-faint)}
 .pv-head button,.pv-head .seg{cursor:pointer}
 .pv.dragging{opacity:.92}
 .pv-body{flex:1}
+.pv-size{display:inline-flex;align-items:center;gap:3px}
+.pv-step{min-width:30px;min-height:28px;font-size:16px;font-weight:600;padding:0}
+.pv-tools .pv-size input[type=number]{width:52px;-moz-appearance:textfield}
+.pv-size input::-webkit-outer-spin-button,.pv-size input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .pv-file{display:inline-flex;align-items:center;cursor:pointer;font-size:12px}
 /* 縦書きプレビュー */
 .pv.vert .pv-cell .gl{writing-mode:vertical-rl;text-orientation:mixed}
@@ -528,7 +532,7 @@ a.link:hover{text-decoration:underline}
         </div>
         <div class="pv-tools">
           <select id="pvFont" title="比較するフォント（文章モードでは選択した文字に適用）"></select>
-          <input type="number" id="pvSize" min="6" max="1638" step="1" value="40" title="文字サイズ（pt）"><span class="unit">pt</span>
+          <span class="pv-size"><button class="pv-tbtn pv-step" id="pvSizeDown" title="小さく">−</button><input type="number" id="pvSize" min="6" max="1638" step="1" value="40" title="文字サイズ（pt）"><button class="pv-tbtn pv-step" id="pvSizeUp" title="大きく">＋</button></span><span class="unit">pt</span>
           <button class="pv-tbtn" id="pvBold" title="太字"><b>B</b></button>
           <button class="pv-tbtn" id="pvItalic" title="斜体"><i>I</i></button>
           <button class="pv-tbtn" id="pvVert" title="縦書きで表示">縦</button>
@@ -2681,7 +2685,11 @@ class App{
     this.$("replaceWhole").onclick=()=>this.replaceWhole();
     this.$("exportBtn").onclick=()=>this.openExportModal();
     this.$("exportGaijiBtn").onclick=()=>this.doExportGaiji();
-    this.$("expCancel").onclick=()=>this.$("exportOverlay").classList.remove("show");
+    this.$("expCancel").onclick=()=>{ this._saveExportDraft(); this.$("exportOverlay").classList.remove("show"); };
+    // 書き出し画面の設定は、変更するたびに覚えておく（自動保存オンなら次回も復元）
+    const ov=this.$("exportOverlay");
+    const draft=()=>{ clearTimeout(this._draftT); this._draftT=setTimeout(()=>this._saveExportDraft(),300); };
+    ov.addEventListener("input",draft); ov.addEventListener("change",draft);
     this.$("expRecommend").onclick=()=>this.applyRecommendedExport();
     this.$("expConfirm").onclick=()=>this.runExport();
     this.$("expApplyLH").onclick=()=>this.applyLineHeight();
@@ -2916,6 +2924,10 @@ class App{
     this.$("pvLoadFile").onchange=(e)=>{ this._pvLoadFiles([...e.target.files]); e.target.value=""; };
     this._pvInitDrag();
     this.$("pvSize").addEventListener("change",()=>this._pvApply("size"));
+    // −／＋：小さいサイズは細かく、大きいサイズは大きく刻む
+    const step=(dir)=>{ const v=parseFloat(this.$("pvSize").value)||14; const d=v<24?2:v<72?4:v<200?12:24;
+      this.$("pvSize").value=Math.max(6,Math.min(1638,dir>0?Math.floor(v/d)*d+d:Math.ceil(v/d)*d-d)); this._pvApply("size"); };
+    for(const [id,dir] of [["pvSizeDown",-1],["pvSizeUp",1]]){ this.$(id).addEventListener("mousedown",e=>e.preventDefault()); this.$(id).onclick=()=>step(dir); }
     this.$("pvFont").addEventListener("change",()=>this._pvApply("font"));
     // 選択範囲を覚えておく（セレクトや数値欄を操作すると選択が外れるため）
     document.addEventListener("selectionchange",()=>{
@@ -3240,7 +3252,8 @@ class App{
       }
       this.$("facePick").style.display="none";
       this.font=new TTFFont(buf);
-      this.fontName=name; this.fontPath=opts.path||null; this.fontBuf=buf; this._batchExtra=[];
+      this.fontName=name; this.fontPath=opts.path||null; this.fontBuf=buf; this._batchExtra=[]; this._batchChecked=null;
+      { const sel=this.$("presetSelect"); sel.value=this.fontPath||""; if(sel.value!==(this.fontPath||"")) sel.value=""; }
       this.recipes=new Map(); this.history.reset(); this.worklist=[]; this.gaijiMap=new Map();
       this.exportInfo=null; this.exportOpts=null;
       this.$("fileState").textContent=name;
@@ -3539,7 +3552,7 @@ class App{
     const styleOK = !info.isBold && !info.isItalic;
     this.$("expSetRegular").checked = info.hasOS2 && styleOK;
     this.$("expSetRegular").disabled = !info.hasOS2 || !styleOK;
-    this.$("expRecalcUR").checked = info.hasOS2;
+    this.$("expRecalcUR").checked = info.hasOS2 && (info.recalcUR!=null?!!info.recalcUR:true);
     this.$("expRecalcUR").disabled = !info.hasOS2;
     const hasOS2=info.hasOS2;
     this.$("expWinAsc").disabled=!hasOS2; this.$("expWinDesc").disabled=!hasOS2;
@@ -3550,7 +3563,9 @@ class App{
     this.$("expDropBmpRow").style.display=hasBmp?"":"none";
     this.$("expDropBmp").checked=hasBmp && (info.dropBmp!=null?!!info.dropBmp:true);
     this._syncRenameUI(true);
-    this.$("expPairBold").checked=this.exportOpts?!!this.exportOpts.pairBold:true;
+    this.$("expPairBold").checked=this.exportOpts&&this.exportOpts.pairBold!=null?!!this.exportOpts.pairBold:true;
+    if(this.exportOpts&&this.exportOpts.batchKeys&&!this._batchChecked) this._batchChecked=new Set(this.exportOpts.batchKeys);
+    if(this.exportOpts&&this.exportOpts.sampleText!=null) this.$("smpText").value=this.exportOpts.sampleText;
     this._renderBatchList();
     this.$("expWithJson").checked=this.exportOpts?this.exportOpts.withJson:true;
     this.$("expWithTte").checked=this.exportOpts?this.exportOpts.withTte:false;
@@ -3810,8 +3825,7 @@ class App{
     this.exportInfo=info;
     this._applyExportSettings(info);
     const withJson=this.$("expWithJson").checked, withTte=this.$("expWithTte").checked, withChars=this.$("expWithChars").checked;
-    this.exportOpts={withJson,withTte,withChars};
-    this.exportOpts.pairBold=this.$("expPairBold").checked;
+    this.exportOpts=Object.assign({},this.exportOpts||{},{withJson,withTte,withChars,pairBold:this.$("expPairBold").checked,sampleText:this.$("smpText").value,batchKeys:[...(this._batchChecked||[])].filter(k=>k.startsWith("p:"))});
     this.$("exportOverlay").classList.remove("show");
     const stamp=this._stamp();
     this.doExport({withJson,stamp});
@@ -3879,6 +3893,18 @@ class App{
     return res.arrayBuffer();
   }
   /** 選んだ太さそれぞれに編集記録を再生し、同じ書き出し設定で TTF を作る */
+  /** 書き出し画面の入力内容を、書き出さずに保存する */
+  _saveExportDraft(){
+    if(!this.font||!this._expInfo||!this.$("exportOverlay").classList.contains("show")) return;
+    try{
+      this.exportInfo=this._gatherExportInfo();
+      this.exportOpts=Object.assign({},this.exportOpts||{},{
+        withJson:this.$("expWithJson").checked, withTte:this.$("expWithTte").checked, withChars:this.$("expWithChars").checked,
+        pairBold:this.$("expPairBold").checked, sampleText:this.$("smpText").value,
+        batchKeys:[...(this._batchChecked||[])].filter(k=>k.startsWith("p:"))
+      });
+    }catch(e){}
+  }
   /* ---- 検証用サンプル（Word / PowerPoint / PDF） ---- */
   _siblingPath(label){
     if(!this.fontPath) return null;
@@ -4172,7 +4198,7 @@ class App{
   async _autosaveNow(){
     if(!this.$("autosaveToggle").checked || !this.font || this._asBusy || this._restoring) return;
     const fontSig=this.fontName+"|"+this.font.numGlyphs+"|"+(this.fontBuf?this.fontBuf.byteLength:0);
-    const sig=fontSig+"|"+(this.font.editVersion||0)+"|"+this.worklist.join(",")+"|"+this.recipes.size+"|"+this.targetChar;
+    const sig=fontSig+"|"+(this.font.editVersion||0)+"|"+this.worklist.join(",")+"|"+this.recipes.size+"|"+this.targetChar+"|"+JSON.stringify([this.exportInfo,this.exportOpts]);
     if(sig===this._asSig) return;
     this._asBusy=true;
     try{
