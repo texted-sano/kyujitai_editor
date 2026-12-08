@@ -71,6 +71,15 @@ button:active:not(:disabled){scale:.98}
 .brand .glyph b{color:inherit;font-weight:inherit}
 .brand .sub{font-size:12px;color:var(--ink-dim);white-space:nowrap}
 .topbar .spacer{flex:1}
+/* 自動保存スイッチ */
+.as-switch{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 10px;margin:0 4px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-size:12px;color:var(--ink);cursor:pointer;user-select:none;white-space:nowrap}
+.as-switch input{position:absolute;opacity:0;pointer-events:none}
+.as-switch .sw{position:relative;width:30px;height:17px;border-radius:999px;background:#c9c9c9;transition:background .15s}
+.as-switch .sw::after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+.as-switch input:checked + .sw{background:var(--edit)}
+.as-switch input:checked + .sw::after{left:15px}
+.as-switch input:focus-visible + .sw{outline:2px solid var(--focus);outline-offset:2px}
+.as-switch .as-state{color:var(--ink-dim)}
 .file-state{font-size:12px;color:var(--ink-dim);max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:6px}
 
 .main{display:grid;grid-template-columns:270px 1fr 300px;min-height:0}
@@ -200,6 +209,16 @@ i.dot.todo{background:var(--ink-faint)}
 .pv{position:absolute;right:12px;top:12px;width:min(420px,calc(100% - 24px));max-height:calc(100% - 24px);display:flex;flex-direction:column;
   background:var(--panel);color:var(--ink);border-radius:var(--radius-l);box-shadow:0 0 0 1px var(--line-strong),0 8px 28px rgba(0,0,0,.28);overflow:hidden;z-index:5}
 .pv[hidden],.pv-char[hidden],.pv-text[hidden]{display:none}
+.pv{resize:both;min-width:300px;min-height:200px}
+.pv-head{cursor:move;user-select:none}
+.pv-head button,.pv-head .seg{cursor:pointer}
+.pv.dragging{opacity:.92}
+.pv-body{flex:1}
+.pv-file{display:inline-flex;align-items:center;cursor:pointer;font-size:12px}
+/* 縦書きプレビュー */
+.pv.vert .pv-cell .gl{writing-mode:vertical-rl;text-orientation:mixed}
+.pv.vert .pv-line > span:last-child{display:block;writing-mode:vertical-rl;text-orientation:mixed;max-height:12em;overflow-x:auto}
+.pv.vert .pv-text{writing-mode:vertical-rl;text-orientation:mixed;min-height:260px;height:100%;overflow-x:auto}
 .pv-head{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;background:var(--panel-2);border-bottom:1px solid var(--line);font-size:13px;font-weight:600}
 .pv-head .spacer{flex:1}
 .pv-status{font-size:11px;font-weight:400;color:var(--ink-dim)}
@@ -307,6 +326,9 @@ i.dot.todo{background:var(--ink-faint)}
 .exp-readout{font-size:12px;color:var(--ink);background:var(--panel-2);border:1px solid var(--line);padding:8px 10px;margin:10px 0 0;line-height:1.7}
 .exp-opt{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--ink);margin:8px 0;cursor:pointer}
 .exp-opt input{accent-color:var(--edit);width:16px;height:16px}
+.exp-batch{display:flex;flex-wrap:wrap;gap:4px 14px}
+.exp-batch .exp-opt{margin:4px 0}
+.exp-batch .empty{font-size:12px;color:var(--ink-dim)}
 .exp-foot{display:flex;gap:8px;padding:12px 22px 16px;border-top:1px solid var(--line);flex:none}
 .exp-foot .btn{width:auto;flex:1;min-height:40px;font-size:14px}
 
@@ -388,6 +410,9 @@ a.link:hover{text-decoration:underline}
     <div class="spacer"></div>
     <div class="file-state" id="fileState">フォント未読み込み</div>
     <span class="count-pill" id="countPill">編集 0 字</span>
+    <label class="as-switch" id="autosaveWrap" title="オン：作業をこのブラウザに自動保存し、次に開いたとき復元します。オフ：保存しません（閉じると作業は破棄）。">
+      <input type="checkbox" id="autosaveToggle"><span class="sw" aria-hidden="true"></span><span class="lbl">自動保存</span><span class="as-state" id="autosaveState"></span>
+    </label>
     <input type="file" id="fileInput" accept=".ttf,.ttc,.otc" hidden>
     <button class="btn ghost" id="helpBtn" style="width:auto">？ 使い方</button>
   </header>
@@ -504,6 +529,8 @@ a.link:hover{text-decoration:underline}
           <input type="number" id="pvSize" min="6" max="200" step="1" value="40" title="文字サイズ（pt）"><span class="unit">pt</span>
           <button class="pv-tbtn" id="pvBold" title="太字"><b>B</b></button>
           <button class="pv-tbtn" id="pvItalic" title="斜体"><i>I</i></button>
+          <button class="pv-tbtn" id="pvVert" title="縦書きで表示">縦</button>
+          <label class="pv-tbtn pv-file" title="書き出したTTFなどを読み込んで、比較用フォントに追加">＋TTF<input type="file" id="pvLoadFile" accept=".ttf,.otf" multiple hidden></label>
         </div>
         <div class="pv-body">
           <div class="pv-char" id="pvChar"></div>
@@ -649,6 +676,9 @@ a.link:hover{text-decoration:underline}
           <h3>作業ファイル・別フォントへ流用</h3>
           <p><b>作業を保存</b>で作業JSONを書き出せます（画面のどこにでもドラッグ＆ドロップで読み込み可）。</p>
           <p><b>別フォントへ流用</b>：別の明朝／ゴシックを開いた状態で実行すると、旧字体化を新フォント側の字形で自動的に作り直します（外見をコピーするのではなく、操作＝レシピを再生）。手作業で点を動かした字は「要確認」として案内します。</p>
+          <p><b>自動保存</b>（画面上部のスイッチ）：オンの間は作業をこのブラウザ内に自動保存し、次に開いたときに自動で復元します（フォントや作業はPCの外へは送信されません）。オフにすると保存データを削除し、ブラウザを閉じると作業は破棄されます。オフで編集中に閉じようとすると確認が出ます。</p>
+          <p><b>ほかの太さもまとめて書き出す</b>（書き出し画面）：同じ書体のほかの太さにチェックを入れると、同じ旧字体化をその太さの字形で再現して一緒に書き出します。「Bold は同じフォント名の太字として組にする」がONなら、Regular と Bold が1つのフォント名にまとまり、Word / PowerPoint の B ボタンで切り替わります。手作業で点を動かした字は太さごとに作業が必要です（「要確認」に表示）。</p>
+          <p><b>プレビュー</b>：見出しをドラッグで移動、右下の角でサイズ変更（見出しのダブルクリックで元の位置）。「縦」で縦書き表示、「＋TTF」で書き出したTTFを読み込んで比較できます。</p>
         </div>
 
         <div class="help-sec">
@@ -891,6 +921,17 @@ a.link:hover{text-decoration:underline}
         <label class="exp-opt" id="expDropBmpRow" style="display:none"><input type="checkbox" id="expDropBmp">埋め込みビットマップを削除する（推奨：小さい文字サイズでも編集した字形で表示）</label>
         <p class="exp-warn" id="expRegWarn">このフォントは「標準（Regular）」の目印が無い状態です。PowerPointでの置き換わりの一因になり得ます。上のチェックを入れることを推奨します。</p>
         <p class="exp-note">「標準として登録」＝Regularの目印(REGULARビット)を立てます。「文字範囲を設定し直す」＝実際に入っている文字（かな・漢字・英字など）に合わせて範囲情報を作り直します。どちらも太字/斜体ではない通常のフォント向けの安全な設定です。</p>
+      </div>
+      <div class="exp-sec">
+        <h3>ほかの太さもまとめて書き出す</h3>
+        <p class="exp-note" style="margin-top:0">チェックした太さにも、同じ旧字体化（編集記録）を<b>その太さの字形で</b>自動再現して書き出します。行の高さ・コードページなどの設定は上と同じ値を使います。</p>
+        <div id="expBatchList" class="exp-batch"></div>
+        <label class="btn ghost" style="width:auto;display:inline-flex;margin-top:6px">ほかの太さのTTFを追加…<input type="file" id="expBatchFiles" accept=".ttf" multiple hidden></label>
+        <div class="exp-mgrp" style="margin-top:10px">
+          <label class="exp-opt"><input type="checkbox" id="expPairBold">Bold は同じフォント名の「太字」として組にする（Word の <b>B</b> ボタンで切り替わる）</label>
+          <p class="exp-note" id="expPairNote">ON：Regular と Bold を同じフォント名で書き出し、Bold 側に太字の目印を付けます。2つを一緒にインストールすると、Word / PowerPoint の B ボタンで本物の Bold に切り替わります。<br>OFF：Bold も含め、太さごとに別のフォント名（例：「… Bold」）の Regular として書き出します（フォント一覧で太さを直接選ぶ方式）。</p>
+        </div>
+        <p class="exp-note">手作業で点を動かした字・部品を組み合わせた字は、太さが違うと自動再現できないため<b>元の字形のまま</b>書き出し、結果に「要確認」として表示します。その太さを開いて設定JSONを読み込めば続きを編集できます。</p>
       </div>
       <div class="exp-sec">
         <h3>同時出力（TTFと一緒に）</h3>
@@ -1332,20 +1373,21 @@ class TTFFont{
   }
 
   /* ---- name テーブルを配布用の独自名で作り直す（FontForge の「フォント情報」相当） ---- */
-  static psNameFrom(en){ return (en.replace(/[^A-Za-z0-9-]/g,"").slice(0,54)||"Kyujitai")+"-Regular"; }
-  buildRenamedNameTable(nameU8,{en,ja}){
+  static psNameFrom(en,style){ return (en.replace(/[^A-Za-z0-9-]/g,"").slice(0,54)||"Kyujitai")+"-"+(style==="Bold"?"Bold":"Regular"); }
+  buildRenamedNameTable(nameU8,{en,ja,style}){
+    const bold=style==="Bold", sub=bold?"Bold":"Regular";
     const dv=new DataView(nameU8.buffer,nameU8.byteOffset,nameU8.byteLength);
     const REPLACED=new Set([1,2,3,4,6,16,17,18,21,22,25]);
     const kept=TTFFont.readNameRecords(dv,0).filter(r=>!REPLACED.has(r.nid));
-    const ps=TTFFont.psNameFrom(en);
+    const ps=TTFFont.psNameFrom(en,style);
     const d=new Date(), ymd=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;
     const add=[];
     const put=(pid,eid,lid,nid,str)=>add.push({pid,eid,lid,nid,str});
     for(const [pid,eid,lid] of [[1,0,0],[3,1,0x409]]){
-      put(pid,eid,lid,1,en); put(pid,eid,lid,2,"Regular"); put(pid,eid,lid,3,`${ps};${ymd}`);
-      put(pid,eid,lid,4,en); put(pid,eid,lid,6,ps);
+      put(pid,eid,lid,1,en); put(pid,eid,lid,2,sub); put(pid,eid,lid,3,`${ps};${ymd}`);
+      put(pid,eid,lid,4,bold?en+" Bold":en); put(pid,eid,lid,6,ps);
     }
-    if(ja){ put(3,1,0x411,1,ja); put(3,1,0x411,2,"Regular"); put(3,1,0x411,4,ja); }
+    if(ja){ put(3,1,0x411,1,ja); put(3,1,0x411,2,sub); put(3,1,0x411,4,bold?ja+" Bold":ja); }
     // 置き換え対象以外の既存レコード（著作権・ライセンス等）は元のバイト列のまま残す
     const recs=kept.map(r=>({pid:r.pid,eid:r.eid,lid:r.lid,nid:r.nid,raw:nameU8.slice(dv.getUint16(4)+r.off,dv.getUint16(4)+r.off+r.len)}));
     for(const a of add){
@@ -1442,9 +1484,9 @@ class TTFFont{
     if(this.infoOverrides) this._applyInfoOverrides(out);
     if(this.renameTo && out["name"]){
       out["name"]=this.buildRenamedNameTable(out["name"],this.renameTo);
-      // 名前を Regular にしたので head.macStyle の太字/斜体ビットも外す
+      // 名前のスタイル（Regular / Bold）に head.macStyle の太字/斜体ビットを合わせる
       const hv=new DataView(out["head"].buffer,out["head"].byteOffset,out["head"].byteLength);
-      hv.setUint16(44, hv.getUint16(44) & ~0x3);
+      hv.setUint16(44, (hv.getUint16(44) & ~0x3) | (this.renameTo.style==="Bold"?0x1:0));
     }
     if(this.dropBitmaps){ for(const tag of ["EBDT","EBLC","EBSC","bdat","bloc"]) delete out[tag]; }
 
@@ -1509,8 +1551,8 @@ class TTFFont{
     for(let i=0;i<padded;i+=4){ const b0=i<u8.length?u8[i]:0,b1=i+1<u8.length?u8[i+1]:0,b2=i+2<u8.length?u8[i+2]:0,b3=i+3<u8.length?u8[i+3]:0; sum=(sum+(((b0<<24)|(b1<<16)|(b2<<8)|b3)>>>0))>>>0; } return sum>>>0; }
   _checksumBuffer(u8){ let sum=0; const n=u8.length; for(let i=0;i<n;i+=4){ const b0=u8[i]||0,b1=u8[i+1]||0,b2=u8[i+2]||0,b3=u8[i+3]||0; sum=(sum+(((b0<<24)|(b1<<16)|(b2<<8)|b3)>>>0))>>>0; } return sum>>>0; }
 }
-TTFFont.NEW_TO_OLD=(function(){ const s="国國学學体體気氣数數桜櫻医醫円圓声聲売賣広廣従從戦戰検檢権權残殘沢澤浜濱発發県縣真眞経經続續総總観觀読讀豊豐転轉軽輕鉄鐵関關険險雑雜静靜駅驛験驗髪髮黒黑歯齒竜龍仏佛会會伝傳価價剣劍労勞勧勸参參号號営營図圖団團圧壓変變実實対對専專将將属屬庁廳応應悪惡払拂拡擴断斷旧舊昼晝暦曆様樣歴歷毎每浅淺済濟温溫湾灣満滿灯燈点點焼燒状狀独獨獣獸礼禮禅禪称稱穂穗窃竊絵繪継繼縦縱繊纖聴聽胆膽脳腦臓臟舎舍芸藝荘莊薬藥虚虛虫蟲蛍螢装裝覧覽触觸訳譯証證譲讓辞辭郷鄉酔醉釈釋銭錢録錄隠隱霊靈頼賴顕顯騒騷駆驅麦麥黄黃齢齡廃廢弾彈径徑恵惠戸戶捜搜摂攝暁曉曽曾楼樓歓歡殻殼浄淨渇渴渋澀滝瀧炉爐犠犧猟獵畳疊秘祕穏穩縄繩缶罐翻飜茎莖蚕蠶覇霸誉譽謡謠践踐鋳鑄鎮鎭陥陷鶏鷄寿壽巻卷帯帶帰歸拝拜掲揭揺搖横橫楽樂蔵藏斎齋賛贊双雙壊壞壮壯囲圍桟棧湿濕争爭党黨条條乱亂徳德弥彌万萬亜亞斉齊児兒徴徵与與挙擧覚覺献獻収收単單択擇拠據亀龜尽盡巌巖圏圈塩鹽勲勳勅敕画畫"; const m={}; for(let i=0;i+1<s.length;i+=2){ m[s.charCodeAt(i)]=s.charCodeAt(i+1); } return m; })();
-TTFFont.NEW_TO_OLD_MULTI=(function(){ const map={"弁":["辨","瓣","辯"],"台":["臺","颱"],"余":["餘"],"予":["豫"],"渋":["澁","澀"]}; const out={}; for(const k in map){ out[k.codePointAt(0)]=map[k].map(c=>c.codePointAt(0)); } return out; })();
+TTFFont.NEW_TO_OLD=(function(){ const s="国國学學体體気氣数數桜櫻医醫円圓声聲売賣広廣従從戦戰検檢権權残殘沢澤浜濱発發県縣真眞経經続續総總観觀読讀豊豐転轉軽輕鉄鐵関關険險雑雜静靜駅驛験驗髪髮黒黑歯齒竜龍仏佛会會伝傳価價剣劍労勞勧勸参參号號営營図圖団團圧壓変變実實対對専專将將属屬庁廳応應悪惡払拂拡擴断斷旧舊昼晝暦曆様樣歴歷毎每浅淺済濟温溫湾灣満滿灯燈点點焼燒状狀独獨獣獸礼禮禅禪称稱穂穗窃竊絵繪継繼縦縱繊纖聴聽胆膽脳腦臓臟舎舍芸藝荘莊薬藥虚虛虫蟲蛍螢装裝覧覽触觸訳譯証證譲讓辞辭郷鄉酔醉釈釋銭錢録錄隠隱霊靈頼賴顕顯騒騷駆驅麦麥黄黃齢齡廃廢弾彈径徑恵惠戸戶捜搜摂攝暁曉曽曾楼樓歓歡殻殼浄淨渇渴渋澀滝瀧炉爐犠犧猟獵畳疊秘祕穏穩縄繩缶罐翻飜茎莖蚕蠶覇霸誉譽謡謠践踐鋳鑄鎮鎭陥陷鶏鷄寿壽巻卷帯帶帰歸拝拜掲揭揺搖横橫楽樂蔵藏斎齋賛贊双雙壊壞壮壯囲圍桟棧湿濕争爭党黨条條乱亂徳德弥彌万萬亜亞斉齊児兒徴徵与與挙擧覚覺献獻収收単單択擇拠據亀龜尽盡巌巖圏圈塩鹽勲勳勅敕画畫両兩並竝乗乘仮假余餘併倂倹儉偽僞内內冊册写寫処處剤劑剰剩励勵効效区區即卽叙敍台臺嘱囑尭堯堕墮塁壘増增壌壤壱壹奥奧奨奬姫姬婿壻嬢孃宝寶寛寬寝寢当當尚尙巣巢厳嚴届屆岳嶽峡峽弐貳彦彥恒恆悩惱恋戀悦悅惨慘慎愼懐懷戯戲戻戾抜拔担擔挟挾挿插撃擊教敎晋晉晩晚来來枢樞栄榮概槪欠缺欧歐歩步殴毆没沒涙淚渉涉渓溪清淸滞滯潜潛瀬瀨為爲狭狹瑶瑤瓶甁産產痴癡盗盜研硏砕碎禄祿税稅稲稻穣穰粋粹糸絲緒緖緑綠縁緣聡聰粛肅脱脫舗舖艶艷薫薰蛮蠻衛衞褒襃辺邊逓遞遥遙遅遲郎郞醸釀鉱鑛鋭銳錬鍊闘鬪随隨隣鄰隷隸青靑顔顏飲飮餅餠髄髓黙默告吿屡屢亘亙刃刄呉吳回囘妊姙娯娛強强携攜歳歲糾糺絶絕萌萠説說祷禱鎌鐮閲閱麺麵祢禰"; const m={}; for(let i=0;i+1<s.length;i+=2){ m[s.charCodeAt(i)]=s.charCodeAt(i+1); } return m; })();
+TTFFont.NEW_TO_OLD_MULTI=(function(){ const map={"弁":["辨","瓣","辯"],"台":["臺","颱"],"余":["餘"],"予":["豫"],"渋":["澁","澀"],"郷":["鄕"]}; const out={}; for(const k in map){ out[k.codePointAt(0)]=map[k].map(c=>c.codePointAt(0)); } return out; })();
 
 /* =========================================================================
    FONT CATALOG（fonts フォルダのファイル名 → プルダウンの表示名）
@@ -2283,6 +2325,8 @@ class App{
     this.$("presetSelect").onchange=(e)=>{ if(e.target.value) this.loadPreset(e.target.value); };
     this.$("fontDirInput").onchange=(e)=>this.pickFontDir(e.target.files);
     this.$("expRename").addEventListener("change",()=>this._syncRenameUI());
+    this.$("expBatchFiles").onchange=(e)=>{ this._batchExtra=(this._batchExtra||[]).concat([...e.target.files].map(f=>({file:f,checked:true}))); e.target.value=""; this._renderBatchList(); };
+    this.$("expPairBold").onchange=()=>this._renderBatchList();
     for(const id of ["expNewFamily","expNewFamilyJa"]) this.$(id).addEventListener("input",()=>this._evalExportWarnings());
     this.initPresets();
     this._initPreview();
@@ -2526,6 +2570,9 @@ class App{
     for(const id of ["pvBold","pvItalic"]) this.$(id).addEventListener("mousedown",e=>e.preventDefault());
     this.$("pvBold").onclick=()=>this._pvApply("bold");
     this.$("pvItalic").onclick=()=>this._pvApply("italic");
+    this.$("pvVert").onclick=()=>{ P.vert=!P.vert; this.$("pvPanel").classList.toggle("vert",P.vert); this.$("pvVert").classList.toggle("on",P.vert); };
+    this.$("pvLoadFile").onchange=(e)=>{ this._pvLoadFiles([...e.target.files]); e.target.value=""; };
+    this._pvInitDrag();
     this.$("pvSize").addEventListener("change",()=>this._pvApply("size"));
     this.$("pvFont").addEventListener("change",()=>this._pvApply("font"));
     // 選択範囲を覚えておく（セレクトや数値欄を操作すると選択が外れるため）
@@ -2535,6 +2582,54 @@ class App{
     });
     this._renderPreviewFonts();
     this._renderPreview();
+  }
+  /** 書き出した TTF などを読み込み、比較用フォントの一覧に加える（このブラウザ内だけで使用） */
+  async _pvLoadFiles(files){
+    const P=this._pv; P.user=P.user||[];
+    let last=null; const bad=[];
+    for(const f of files){
+      try{
+        const buf=await f.arrayBuffer();
+        const fam="kjUser_"+(P.userSeq=(P.userSeq||0)+1);
+        const ff=new FontFace(fam,buf); await ff.load(); document.fonts.add(ff);
+        let name=f.name;
+        try{ const t=new TTFFont(buf); const i=t.readFontInfo(); if(i.family) name=`${i.family}${i.subfamily&&!/^regular$/i.test(i.subfamily)?" "+i.subfamily:""}（${f.name}）`; }catch(e){}
+        const u={v:"user:"+fam, fam, name}; P.user.push(u); last=u;
+      }catch(e){ bad.push(f.name); }
+    }
+    this._renderPreviewFonts();
+    if(last){ this.$("pvFont").value=last.v; this._pvApply("font"); if(P.mode==="char") this._renderPreview(); }
+    this.$("pvStatus").textContent = bad.length ? `読み込めません：${bad.join("、")}` : (last?"比較フォントに追加しました":"");
+  }
+  /** プレビュー枠：見出しをドラッグで移動、右下の角でサイズ変更。位置と大きさは次回も保持 */
+  _pvInitDrag(){
+    const panel=this.$("pvPanel"), head=panel.querySelector(".pv-head");
+    const stage=panel.parentElement;
+    const clamp=()=>{
+      if(!panel.style.left) return;
+      const sw=stage.clientWidth, sh=stage.clientHeight;
+      const w=panel.offsetWidth, h=panel.offsetHeight;
+      let x=parseFloat(panel.style.left)||0, y=parseFloat(panel.style.top)||0;
+      x=Math.max(0,Math.min(sw-Math.min(w,sw),x)); y=Math.max(0,Math.min(sh-Math.min(h,sh),y));
+      panel.style.left=x+"px"; panel.style.top=y+"px";
+    };
+    const save=()=>{ try{ localStorage.setItem("kj.pvBox",JSON.stringify({left:panel.style.left,top:panel.style.top,width:panel.style.width,height:panel.style.height})); }catch(e){} };
+    try{ const b=JSON.parse(localStorage.getItem("kj.pvBox")||"null"); if(b){ if(b.left){ panel.style.left=b.left; panel.style.top=b.top; panel.style.right="auto"; } if(b.width) panel.style.width=b.width; if(b.height) panel.style.height=b.height; requestAnimationFrame(clamp); } }catch(e){}
+    head.addEventListener("pointerdown",e=>{
+      if(e.button!==0 || e.target.closest("button,input,select,label")) return;
+      const pr=panel.getBoundingClientRect(), sr=stage.getBoundingClientRect();
+      const ox=e.clientX-pr.left, oy=e.clientY-pr.top;
+      panel.style.left=(pr.left-sr.left)+"px"; panel.style.top=(pr.top-sr.top)+"px"; panel.style.right="auto";
+      panel.classList.add("dragging"); head.setPointerCapture(e.pointerId);
+      const mv=ev=>{ panel.style.left=(ev.clientX-sr.left-ox)+"px"; panel.style.top=(ev.clientY-sr.top-oy)+"px"; clamp(); };
+      const up=()=>{ panel.classList.remove("dragging"); head.removeEventListener("pointermove",mv); head.removeEventListener("pointerup",up); head.removeEventListener("pointercancel",up); save(); };
+      head.addEventListener("pointermove",mv); head.addEventListener("pointerup",up); head.addEventListener("pointercancel",up);
+    });
+    // 見出しのダブルクリックで元の位置・大きさに戻す
+    head.addEventListener("dblclick",e=>{ if(e.target.closest("button,input,select,label")) return; panel.style.left=panel.style.top=panel.style.width=panel.style.height=""; panel.style.right=""; try{ localStorage.removeItem("kj.pvBox"); }catch(err){} });
+    // サイズ変更（CSS の resize）の結果を保存
+    new ResizeObserver(()=>{ if(panel.hidden) return; if(panel.style.width||panel.style.height) save(); }).observe(panel);
+    window.addEventListener("resize",clamp);
   }
   togglePreview(force){
     const panel=this.$("pvPanel"); const show=force!=null?force:panel.hidden;
@@ -2557,6 +2652,7 @@ class App{
     const opt=(v,t)=>`<option value="${v.replace(/"/g,"&quot;")}">${t}</option>`;
     let h=`<optgroup label="編集中のフォント">${opt("@edit","編集後（書き出しイメージ）")}${opt("@orig","編集前（元のフォント）")}</optgroup>`;
     const paths=(this._presetPaths||[]).filter(p=>FONT_CATALOG.describe(p).license!=="windows");
+    if(this._pv&&this._pv.user&&this._pv.user.length) h+=`<optgroup label="読み込んだフォント（書き出したTTFなど）">${this._pv.user.map(u=>opt(u.v,u.name.replace(/[&<>]/g,""))).join("")}</optgroup>`;
     if(paths.length) h+=`<optgroup label="同梱フォント">${paths.map(p=>{ const d=FONT_CATALOG.describe(p); return opt("file:"+p,`${d.group.replace(/（.*?）$/,"")} ${d.label}`); }).join("")}</optgroup>`;
     h+=`<optgroup label="Windows 付属（比較専用・インストール済みの場合）">${FONT_CATALOG.systemFonts.map(([ja,css])=>opt("sys:"+css,ja)).join("")}</optgroup>`;
     sel.innerHTML=h; sel.value=cur||(this._pv&&this._pv.mode==="text"?"@edit":"sys:Yu Gothic");
@@ -2568,6 +2664,7 @@ class App{
     if(v==="@edit") return P.editFamily?`"${P.editFamily}"`:"sans-serif";
     if(v==="@orig") return P.origFamily?`"${P.origFamily}"`:"sans-serif";
     if(v.startsWith("sys:")) return `"${v.slice(4)}"`;
+    if(v.startsWith("user:")){ const u=(P.user||[]).find(x=>x.v===v); return u?`"${u.fam}"`:"sans-serif"; }
     if(v.startsWith("file:")){
       const path=v.slice(5);
       if(!P.loaded.has(path)){
@@ -2728,7 +2825,7 @@ class App{
       this.$("presetPickDir2").onclick=()=>this.$("fontDirInput").click();
       return;
     }
-    return this.loadFontBuffer(name,buf,{prefer:d.prefer});
+    return this.loadFontBuffer(name,buf,{prefer:d.prefer,path});
   }
 
   /* ---- TTC の書体選択 ---- */
@@ -2764,7 +2861,7 @@ class App{
       }
       this.$("facePick").style.display="none";
       this.font=new TTFFont(buf);
-      this.fontName=name;
+      this.fontName=name; this.fontPath=opts.path||null; this.fontBuf=buf; this._batchExtra=[];
       this.recipes=new Map(); this.history.reset(); this.worklist=[]; this.gaijiMap=new Map();
       this.exportInfo=null; this.exportOpts=null;
       this.$("fileState").textContent=name;
@@ -3074,6 +3171,8 @@ class App{
     this.$("expDropBmpRow").style.display=hasBmp?"":"none";
     this.$("expDropBmp").checked=hasBmp && (info.dropBmp!=null?!!info.dropBmp:true);
     this._syncRenameUI(true);
+    this.$("expPairBold").checked=this.exportOpts?!!this.exportOpts.pairBold:true;
+    this._renderBatchList();
     this.$("expWithJson").checked=this.exportOpts?this.exportOpts.withJson:true;
     this.$("expWithTte").checked=this.exportOpts?this.exportOpts.withTte:false;
     this.$("expWithChars").checked=this.exportOpts?!!this.exportOpts.withChars:false;
@@ -3212,8 +3311,8 @@ class App{
     if(top===-Infinity){ const info=this.font.readFontInfo(); return {top:info.yMax, bottom:info.yMin}; }
     return {top, bottom};
   }
-  _computeUnicodeRanges(){
-    const cps=[...this.font.cmapMap.keys()].sort((a,b)=>a-b);
+  _computeUnicodeRanges(font=this.font){
+    const cps=[...font.cmapMap.keys()].sort((a,b)=>a-b);
     const has=(s,e)=>{
       let lo=0,hi=cps.length-1,ans=-1;
       while(lo<=hi){ const mid=(lo+hi)>>1; if(cps[mid]>=s){ans=mid;hi=mid-1;} else lo=mid+1; }
@@ -3342,11 +3441,112 @@ class App{
       hheaAscent:info.hasHhea?info.hheaAscent:null, hheaDescent:info.hasHhea?info.hheaDescent:null, hheaLineGap:info.hasHhea?info.hheaLineGap:null,
       unicodeRanges: info.recalcUR ? this._computeUnicodeRanges() : null
     } : null;
+    this.exportOpts.pairBold=this.$("expPairBold").checked;
     this.$("exportOverlay").classList.remove("show");
     const stamp=this._stamp();
     this.doExport({withJson,stamp});
+    const batch=this._batchSelection();
+    if(batch.length) this._runBatch(info,batch);
     if(withTte) this.doExportGaiji({stamp});
     if(withChars) this.exportEditedChars({stamp});
+  }
+  /* ---- ほかの太さの一括書き出し ---- */
+  /** 同じ書体の別の太さ（fonts フォルダ内）と、追加したファイルを一覧にする */
+  _batchCandidates(){
+    const out=[];
+    if(this.fontPath){
+      const me=FONT_CATALOG.describe(this.fontPath);
+      const order=FONT_CATALOG.weightOrder, rank=l=>{ const i=order.indexOf(l); return i<0?999:i; };
+      const list=(this._presetPaths||[]).map(p=>FONT_CATALOG.describe(p))
+        .filter(d=>d.group===me.group && d.path!==this.fontPath && d.license!=="windows")
+        .sort((a,b)=>rank(a.label)-rank(b.label));
+      for(const d of list) out.push({key:"p:"+d.path, path:d.path, label:d.label});
+    }
+    (this._batchExtra||[]).forEach((x,i)=>out.push({key:"f:"+i, file:x.file, label:x.file.name, extra:x}));
+    return out;
+  }
+  _isBoldName(s){ return /^bold$/i.test((s||"").trim()); }
+  _renderBatchList(){
+    const box=this.$("expBatchList"); if(!box) return;
+    const cands=this._batchCandidates();
+    const prev=this._batchChecked||new Set();
+    if(!cands.length){ box.innerHTML=`<span class="empty">${this.fontPath?"同じ書体のほかの太さは fonts フォルダにありません。":"ファイルから開いたフォントです。"}下のボタンで、ほかの太さの TTF を追加できます。</span>`; }
+    else box.innerHTML=cands.map(c=>{
+      const on=c.extra?c.extra.checked:prev.has(c.key);
+      return `<label class="exp-opt"><input type="checkbox" data-key="${c.key}" ${on?"checked":""}>${c.label.replace(/[&<>]/g,"")}</label>`;
+    }).join("");
+    box.querySelectorAll("input").forEach(cb=>cb.onchange=()=>{
+      const c=cands.find(x=>x.key===cb.dataset.key); if(c&&c.extra) c.extra.checked=cb.checked;
+      if(cb.checked) prev.add(cb.dataset.key); else prev.delete(cb.dataset.key);
+    });
+    this._batchChecked=prev;
+    // 組にできるのは、いま開いているのが Regular（標準）のときだけ
+    const notReg=!!this._expInfo && (!!this._expInfo.isBold || !!this._weightSuffix(this._expInfo));
+    this.$("expPairBold").disabled=notReg;
+    this.$("expPairNote").style.opacity=notReg?.5:1;
+  }
+  _batchSelection(){
+    const keys=new Set([...this.$("expBatchList").querySelectorAll("input:checked")].map(cb=>cb.dataset.key));
+    return this._batchCandidates().filter(c=>keys.has(c.key));
+  }
+  async _fetchFontPath(path){
+    if(this._dirFiles&&this._dirFiles.has(path)) return this._dirFiles.get(path).arrayBuffer();
+    const res=await fetch("fonts/"+path.split("/").map(encodeURIComponent).join("/"));
+    if(!res.ok) throw new Error("fetch "+res.status);
+    return res.arrayBuffer();
+  }
+  /** 選んだ太さそれぞれに編集記録を再生し、同じ書き出し設定で TTF を作る */
+  async _runBatch(info,items){
+    const data=this._projectData();
+    const mainSub=(this._weightSuffix(info)||"").trim();
+    let baseEn=info.rename.on?info.rename.en:"", baseJa=info.rename.on?info.rename.ja:"";
+    const strip=(v)=>mainSub?v.replace(new RegExp("\\s*\\b"+mainSub.replace(/[^A-Za-z0-9]/g,"")+"\\b","i"),"").replace(/\s+/g," ").trim():v;
+    baseEn=strip(baseEn); baseJa=strip(baseJa);
+    const pair=this.$("expPairBold").checked && !mainSub && !info.isBold;
+    const lines=[];
+    for(const it of items){
+      const label=it.label;
+      try{
+        let buf=it.file?await it.file.arrayBuffer():await this._fetchFontPath(it.path);
+        if(TTFFont.isCollection(buf)){ lines.push(`${label}：TTC は一括書き出しに未対応です（個別に開いて書き出してください）`); continue; }
+        const f=new TTFFont(buf);
+        if(f.licenseInfo().level==="ng"){ lines.push(`${label}：利用規約で改変できないフォントのため書き出しません`); continue; }
+        const {results,review}=this._replayRecipes(f,data,{partial:false});
+        const done=results.filter(r=>r.clean).length;
+        if(!done){ lines.push(`${label}：自動で再現できる字がありませんでした`); continue; }
+        const fi=f.readFontInfo();
+        const sub=(fi.subEn||"").trim()||label.replace(/\.[^.]+$/,"").split("-").pop();
+        const isReg=/^(regular|normal|標準)$/i.test(sub);
+        const asBold=pair && this._isBoldName(sub);
+        if(info.rename.on){
+          const en=asBold||isReg?baseEn:`${baseEn} ${sub}`;
+          const ja=baseJa?(asBold||isReg?baseJa:`${baseJa} ${sub}`):"";
+          f.renameTo={en:en.slice(0,60),ja,style:asBold?"Bold":"Regular"};
+        }
+        f.dropBitmaps=!!info.dropBmp && f.hasEmbeddedBitmaps();
+        if(fi.hasOS2){
+          let fs=fi.fsSelection||0;
+          if(info.useTypoMetrics) fs|=(1<<7); else fs&=~(1<<7);
+          if(asBold){ fs|=0x20; fs&=~0x40; fs&=~0x01; }
+          else if(this.$("expSetRegular").checked||info.rename.on){ fs|=0x40; fs&=~0x01; fs&=~0x20; fs&=~0x200; }
+          f.infoOverrides={
+            winAscent:info.winAscent, winDescent:info.winDescent,
+            codePage1:fi.hasCodePage?info.codePage1:null, fsSelection:fs>>>0,
+            typoAscender:info.typoAscender, typoDescender:info.typoDescender, typoLineGap:info.typoLineGap,
+            hheaAscent:fi.hasHhea?info.hheaAscent:null, hheaDescent:fi.hasHhea?info.hheaDescent:null, hheaLineGap:fi.hasHhea?info.hheaLineGap:null,
+            unicodeRanges: info.recalcUR ? this._computeUnicodeRanges(f) : null
+          };
+        }
+        const out=f.export();
+        if(!this._selfCheck(out,f)){ lines.push(`${label}：自己チェックに失敗したため保存しませんでした`); continue; }
+        const outName=f.renameTo?TTFFont.psNameFrom(f.renameTo.en,f.renameTo.style)+".ttf":label.replace(/\.[^.]+$/,"")+"-edited-"+this._stamp()+".ttf";
+        this._downloadBlob(new Blob([out],{type:"font/ttf"}),outName);
+        await new Promise(r=>setTimeout(r,400));
+        lines.push(`${label} → ${outName}（${done}字${review.length?`、要確認 ${review.join("")}`:""}）`);
+      }catch(err){ lines.push(`${label}：読み込めませんでした`); }
+    }
+    const el=this.$("exportBanner");
+    el.insertAdjacentHTML("beforeend",`<div class="banner ok" style="margin-top:8px"><b>ほかの太さ</b><br>${lines.map(l=>l.replace(/[&<>]/g,"")).join("<br>")}</div>`);
   }
   doExport(opts={}){
     if(!this.font){ this.banner("exportBanner","warn",USER_SETTINGS.strings.needFontFirst); return; }
@@ -3373,12 +3573,12 @@ class App{
     if(this.font && this.font.renameTo) return TTFFont.psNameFrom(this.font.renameTo.en);
     return (this.fontName||"font").replace(/\.[^.]+$/,"");
   }
-  _selfCheck(buf){
+  _selfCheck(buf,font=this.font){
     try{
       const f2=new TTFFont(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength));
-      if(f2.numGlyphs!==this.font.numGlyphs) return false;
-      for(const gid of this.font.editedGlyphs.keys()){
-        const expected=this.font.editedGlyphs.get(gid);
+      if(f2.numGlyphs!==font.numGlyphs) return false;
+      for(const gid of font.editedGlyphs.keys()){
+        const expected=font.editedGlyphs.get(gid);
         const got=f2._rawContours(gid,0);
         if(got.length!==expected.length) return false;
       }
@@ -3478,6 +3678,71 @@ class App{
     return rev;
   }
   _stamp(){ const d=new Date(); const p=n=>String(n).padStart(2,"0"); return p(d.getFullYear()%100)+p(d.getMonth()+1)+p(d.getDate())+p(d.getHours())+p(d.getMinutes()); }
+  /* ---- 作業の自動保存（このブラウザの IndexedDB に保存。オフのときは保存せず、閉じると破棄） ---- */
+  _idb(){
+    if(this._idbP) return this._idbP;
+    this._idbP=new Promise((res,rej)=>{ const r=indexedDB.open("kyujitai_editor",1); r.onupgradeneeded=()=>r.result.createObjectStore("kv"); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+    return this._idbP;
+  }
+  async _idbDo(mode,fn){ const db=await this._idb(); return new Promise((res,rej)=>{ const tx=db.transaction("kv",mode); const st=tx.objectStore("kv"); const r=fn(st); tx.oncomplete=()=>res(r&&r.result); tx.onerror=()=>rej(tx.error); }); }
+  _autosaveOn(){ try{ return localStorage.getItem("kj.autosave")!=="off"; }catch(e){ return true; } }
+  _setAutosaveState(t){ this.$("autosaveState").textContent=t?`（${t}）`:""; }
+  async _initAutosave(){
+    const tg=this.$("autosaveToggle");
+    tg.checked=this._autosaveOn();
+    this._setAutosaveState(tg.checked?"":"オフ");
+    tg.onchange=async()=>{
+      try{ localStorage.setItem("kj.autosave",tg.checked?"on":"off"); }catch(e){}
+      if(tg.checked){ this._asSig=null; this._asFontSig=null; await this._autosaveNow(); }
+      else { this._setAutosaveState("オフ"); try{ await this._idbDo("readwrite",st=>{ st.delete("font"); st.delete("work"); }); }catch(e){} }
+    };
+    // オフのときに編集があれば、閉じる前に確認する
+    window.addEventListener("beforeunload",(e)=>{
+      if(this.$("autosaveToggle").checked){ this._autosaveNow(); return; }
+      if(this.font && this.font.editedGlyphs.size>0){ e.preventDefault(); e.returnValue=""; }
+    });
+    document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") this._autosaveNow(); });
+    setInterval(()=>this._autosaveNow(),2000);
+    if(tg.checked) await this._restoreAutosave();
+  }
+  async _autosaveNow(){
+    if(!this.$("autosaveToggle").checked || !this.font || this._asBusy || this._restoring) return;
+    const fontSig=this.fontName+"|"+this.font.numGlyphs+"|"+(this.fontBuf?this.fontBuf.byteLength:0);
+    const sig=fontSig+"|"+(this.font.editVersion||0)+"|"+this.worklist.join(",")+"|"+this.recipes.size+"|"+this.targetChar;
+    if(sig===this._asSig) return;
+    this._asBusy=true;
+    try{
+      const work={ fontSig, data:this._projectData(), worklist:this.worklist.slice(), targetChar:this.targetChar||"", exportInfo:this.exportInfo||null, exportOpts:this.exportOpts||null, savedAt:Date.now() };
+      const writeFont=fontSig!==this._asFontSig;
+      const font={ fontSig, name:this.fontName, path:this.fontPath||null, buf:this.fontBuf };
+      await this._idbDo("readwrite",st=>{ if(writeFont) st.put(font,"font"); st.put(work,"work"); });
+      this._asSig=sig; this._asFontSig=fontSig;
+      const d=new Date(work.savedAt); this._setAutosaveState(`${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")} 保存`);
+    }catch(e){ this._setAutosaveState("保存できません"); }
+    finally{ this._asBusy=false; }
+  }
+  async _restoreAutosave(){
+    let font, work;
+    try{ font=await this._idbDo("readonly",st=>st.get("font")); work=await this._idbDo("readonly",st=>st.get("work")); }catch(e){ return; }
+    if(!font||!font.buf||this.font) return;
+    this._restoring=true;
+    try{
+      await this.loadFontBuffer(font.name,font.buf,{path:font.path});
+      if(!this.font) return;
+      let applied=0;
+      if(work && work.fontSig===font.fontSig){
+        applied=this._applyProjectData(work.data||{});
+        const ok=(work.worklist||[]).filter(cp=>this.font.cmapMap.has(cp));
+        this.worklist=[...ok, ...this.worklist.filter(cp=>!ok.includes(cp))];
+        this.exportInfo=work.exportInfo||null; this.exportOpts=work.exportOpts||null;
+        this.refreshEdited();
+        if(work.targetChar){ this.$("targetInput").value=work.targetChar; this.openTarget(); }
+      }
+      const t=work?new Date(work.savedAt):null;
+      const when=t?`${t.getMonth()+1}/${t.getDate()} ${t.getHours()}:${String(t.getMinutes()).padStart(2,"0")}`:"";
+      this.$("fontBanner").insertAdjacentHTML("afterbegin",`<div class="banner ok" style="margin-top:10px">前回の作業を復元しました（${when} 保存・${applied} 字）。上部の「自動保存」をオフにすると、保存データは削除されます。</div>`);
+    } finally { this._restoring=false; this._asFontSig=font.fontSig; this._asSig=null; }
+  }
   _projectData(){
     const data={ version:2, font:this.fontName||"", unitsPerEm:this.font.unitsPerEm, glyphs:{}, recipes:{}, gaijiMap:{} };
     const rev=this._editedReverseMap();
@@ -3509,6 +3774,13 @@ class App{
     if(!this.font){ this.banner("fontBanner","warn",USER_SETTINGS.strings.needFontFirst); return; }
     try{
       const data=JSON.parse(await file.text());
+      const applied=this._applyProjectData(data);
+      this.banner("fontBanner","ok",`作業を読み込みました（${applied} 字を復元）`);
+      if(this.targetChar) this.openTarget();
+    }catch(e){ this.banner("fontBanner","err","作業ファイルを読み込めませんでした。"); }
+  }
+  /** 作業データ（_projectData の形式）を開いているフォントに当てはめる。戻り値＝復元した字数 */
+  _applyProjectData(data){
       let applied=0;
       for(const key in data.glyphs){
         let gid=-1, cp=null;
@@ -3520,34 +3792,44 @@ class App{
       if(data.gaijiMap){ this.gaijiMap=new Map(); for(const key in data.gaijiMap){ if(key[0]==="u"){ const cp=parseInt(key.slice(1),10); const pua=parseInt(data.gaijiMap[key],16); if(!isNaN(cp)&&!isNaN(pua)) this.gaijiMap.set(cp,pua); } } }
       this.history.reset();
       this.refreshEdited();
-      this.banner("fontBanner","ok",`作業を読み込みました（${applied} 字を復元）`);
-      if(this.targetChar) this.openTarget();
-    }catch(e){ this.banner("fontBanner","err","作業ファイルを読み込めませんでした。"); }
+      return applied;
+  }
+  /**
+   * 設定JSONの編集記録（レシピ）を、指定したフォントの字形で再生する。
+   * 戻り値 results: 字ごとの {cp,gid,recipe,clean}（clean=自動で完全に再現できた）
+   */
+  _replayRecipes(font,data,{partial=true}={}){
+    const recipes=data.recipes||{};
+    const keys=Object.keys(recipes).length?Object.keys(recipes):Object.keys(data.glyphs||{});
+    const results=[], review=[];
+    for(const key of keys){
+      if(key[0]!=="u") continue;
+      const cp=parseInt(key.slice(1),10); const ch=String.fromCodePoint(cp);
+      const targetGid=font.cmapMap.get(cp);
+      if(targetGid==null){ review.push(ch); continue; }
+      const r=recipes[key]; let clean=false, rec=null;
+      if(r && r.op==="variant-oldcp"){ const sg=font.cmapMap.get(r.oldCP); if(sg!=null){ font.setEdited(targetGid,font._rawContours(sg,0)); rec={op:r.op,oldCP:r.oldCP}; clean=true; } }
+      else if(r && r.op==="variant-ivs"){ const v=font.variantsFor(cp).find(x=>x.vs===r.vs); if(v){ font.setEdited(targetGid,font._rawContours(v.gid,0)); rec={op:r.op,vs:r.vs}; clean=true; } }
+      else if(r && r.op==="donor-replace"){ const dg=r.donorCP!=null?font.cmapMap.get(r.donorCP):null; if(dg!=null){ font.setEdited(targetGid,font._rawContours(dg,0)); rec={op:r.op,donorCP:r.donorCP}; clean=true; } }
+      else if(r && r.op==="donor-parts" && partial){ const dg=r.donorCP!=null?font.cmapMap.get(r.donorCP):null; if(dg!=null&&Array.isArray(r.idx)){ const dc=font._rawContours(dg,0); const add=r.idx.filter(i=>i<dc.length).map(i=>dc[i].map(p=>({...p}))); if(add.length){ font.setEdited(targetGid,add); rec={...r,manual:true}; } } }
+      const ok=clean && !(r&&r.manual);
+      // 手作業が入った字を自動再現のみで済ませる場合（一括書き出し）は、中途半端な字形を残さない
+      if(!ok && !partial && font.editedGlyphs.has(targetGid)) font.clearEdited(targetGid);
+      results.push({cp,gid:targetGid,recipe:rec,clean:ok});
+      if(!ok) review.push(ch);
+    }
+    return {results, review:[...new Set(review)]};
   }
   async reuseProject(file){
     if(!this.font){ this.banner("fontBanner","warn",USER_SETTINGS.strings.needFontFirst); return; }
     try{
       const data=JSON.parse(await file.text());
-      const recipes=data.recipes||{};
-      const keys=Object.keys(recipes).length?Object.keys(recipes):Object.keys(data.glyphs||{});
-      let applied=0; const review=[];
-      for(const key of keys){
-        if(key[0]!=="u") continue;
-        const cp=parseInt(key.slice(1),10); const ch=String.fromCodePoint(cp);
-        const targetGid=this.font.cmapMap.get(cp);
-        if(targetGid==null){ review.push(ch); continue; }
-        this.addToWorklist(cp);
-        const r=recipes[key]; let clean=false;
-        if(r && r.op==="variant-oldcp"){ const sg=this.font.cmapMap.get(r.oldCP); if(sg!=null){ this.font.setEdited(targetGid,this.font._rawContours(sg,0)); this.recipes.set(targetGid,{op:r.op,oldCP:r.oldCP}); clean=true; } }
-        else if(r && r.op==="variant-ivs"){ const v=this.font.variantsFor(cp).find(x=>x.vs===r.vs); if(v){ this.font.setEdited(targetGid,this.font._rawContours(v.gid,0)); this.recipes.set(targetGid,{op:r.op,vs:r.vs}); clean=true; } }
-        else if(r && r.op==="donor-replace"){ const dg=r.donorCP!=null?this.font.cmapMap.get(r.donorCP):null; if(dg!=null){ this.font.setEdited(targetGid,this.font._rawContours(dg,0)); this.recipes.set(targetGid,{op:r.op,donorCP:r.donorCP}); clean=true; } }
-        else if(r && r.op==="donor-parts"){ const dg=r.donorCP!=null?this.font.cmapMap.get(r.donorCP):null; if(dg!=null&&Array.isArray(r.idx)){ const dc=this.font._rawContours(dg,0); const add=r.idx.filter(i=>i<dc.length).map(i=>dc[i].map(p=>({...p}))); if(add.length){ this.font.setEdited(targetGid,add); this.recipes.set(targetGid,{...r,manual:true}); } } }
-        if(clean && !(r&&r.manual)) applied++; else review.push(ch);
-      }
+      const {results,review}=this._replayRecipes(this.font,data);
+      let applied=0;
+      for(const r of results){ this.addToWorklist(r.cp); if(r.recipe) this.recipes.set(r.gid,r.recipe); if(r.clean) applied++; }
       this.history.reset();
       this.refreshEdited();
-      const uniq=[...new Set(review)];
-      this.banner("fontBanner","ok",USER_SETTINGS.strings.reuseDone(applied,uniq.length)+(uniq.length?`（要確認: ${uniq.join("")}）`:""));
+      this.banner("fontBanner","ok",USER_SETTINGS.strings.reuseDone(applied,review.length)+(review.length?`（要確認: ${review.join("")}）`:""));
       if(this.targetChar) this.openTarget();
     }catch(e){ this.banner("fontBanner","err","履歴ファイルを読み込めませんでした。"); }
   }
@@ -3560,6 +3842,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   const app=new App();
   window.__kyuji=app;
   setTimeout(()=>app.editor.resize(),50);
+  app._initAutosave();
   initTipChip();
 });
 
