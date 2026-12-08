@@ -1,0 +1,4 @@
+# Microsoft のフォントは再配布できないため GitHub に上げない
+fonts/windows/
+# 各自が OTF から変換したフォント
+fonts/converted/

@@ -5,42 +5,73 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>旧字体グリフ・エディタ</title>
 <style>
+/* ===== TOKENS（突合せ校正ツールと共通の配色・寸法） ===== */
 :root{
-  --bg:#12151c; --panel:#1a1f2b; --panel-2:#222836; --line:#2e3648;
-  --ink:#e7ecf5; --ink-dim:#9aa6bd; --ink-faint:#5f6b83;
-  --edit:#37d6c3; --edit-soft:rgba(55,214,195,.14);
-  --donor:#f2b657; --donor-soft:rgba(242,182,87,.14);
-  --danger:#f2665a;
-  --grid:#242c3c; --guide:#3a445c;
-  --canvas-bg:#0d1017;
-  --radius:10px;
-  --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
-  --ui:system-ui,-apple-system,"Segoe UI","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+  --bg:#f1f1f1; --panel:#ffffff; --panel-2:#f7f7f7;
+  --line:rgba(0,0,0,.08); --line-strong:#d4d4d4;
+  --ink:#000000; --ink-dim:#474747; --ink-faint:#919191;
+  --control:rgba(0,0,0,.06); --control-hover:rgba(0,0,0,.11);
+  --accent:#1b1b1b; --on-accent:#ffffff; --accent-soft:#e2e2e2;
+  --edit:#0096fa; --edit-hover:#0a84d6; --on-edit:#ffffff; --edit-ink:#0a6fb8; --edit-soft:rgba(0,150,250,.12);
+  --donor:#e68619; --on-donor:#ffffff; --donor-ink:#a85b00; --donor-soft:rgba(230,134,25,.14);
+  --danger:#c0262c; --danger-soft:#ffe1dd;
+  --ok-ink:#2f7d33; --ok-soft:#dcf1dd;
+  --warn-soft:#fae19e; --on-warn-soft:#4b3900;
+  --focus:#1b1b1b;
+  --canvas-bg:#141414;
+  --scroll-thumb:#d4d4d4; --scroll-thumb-hover:#b5b5b5;
+  --backdrop:rgba(0,0,0,.5);
+  --radius:10px; --radius-xs:6px; --radius-l:12px;
+  --h-control:32px; --topbar-h:48px;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"BIZ UDGothic",monospace;
+  --ui:"Figtree","Noto Sans JP","Hiragino Sans","Yu Gothic UI","Meiryo",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#1b1b1b; --panel:#262626; --panel-2:#2e2e2e;
+    --line:rgba(255,255,255,.10); --line-strong:#525252;
+    --ink:#ffffff; --ink-dim:#c6c6c6; --ink-faint:#7a7a7a;
+    --control:rgba(255,255,255,.10); --control-hover:rgba(255,255,255,.16);
+    --accent:#f1f1f1; --on-accent:#111111; --accent-soft:#303030;
+    --edit-hover:#33aaff; --edit-ink:#6cc2ff; --edit-soft:rgba(0,150,250,.18);
+    --donor:#f0a63a; --on-donor:#2c1e00; --donor-ink:#f0a63a; --donor-soft:rgba(240,166,58,.16);
+    --danger:#ffaea7; --danger-soft:#5b2b28;
+    --ok-ink:#90ca90; --ok-soft:#1f4a2a;
+    --warn-soft:#453a1c; --on-warn-soft:#eec448;
+    --focus:#f1f1f1;
+    --canvas-bg:#141414;
+    --scroll-thumb:#525252; --scroll-thumb-hover:#6a6a6a;
+    --backdrop:rgba(0,0,0,.8);
+    color-scheme:dark;
+  }
 }
 *{box-sizing:border-box}
-*{scrollbar-width:thin;scrollbar-color:#2b3346 transparent}
+*{scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent}
 ::-webkit-scrollbar{width:11px;height:11px}
 ::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:#2b3346;border:3px solid transparent;background-clip:padding-box;border-radius:8px}
-::-webkit-scrollbar-thumb:hover{background:#3a445c;border:3px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border:3px solid transparent;background-clip:padding-box;border-radius:8px}
+::-webkit-scrollbar-thumb:hover{background:var(--scroll-thumb-hover);border:3px solid transparent;background-clip:padding-box}
 ::-webkit-scrollbar-corner{background:transparent}
 html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:14px;line-height:1.5}
+body{background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:13px;line-height:1.5;font-variant-emoji:text}
 button{font-family:var(--ui);cursor:pointer}
-input,button{font-size:14px}
+input,button{font-size:13px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+button:active:not(:disabled){scale:.98}
 
 /* ===== LAYOUT ===== */
 .app{display:grid;grid-template-rows:auto auto 1fr;height:100vh;min-height:0}
 .topbar{
-  display:flex;align-items:center;gap:14px;padding:10px 16px;
+  display:flex;align-items:center;gap:6px;height:var(--topbar-h);padding:0 12px;
   background:var(--panel);border-bottom:1px solid var(--line)
 }
-.brand{display:flex;align-items:baseline;gap:10px}
-.brand .glyph{font-size:20px;font-weight:700;letter-spacing:.02em}
-.brand .glyph b{color:var(--edit)}
-.brand .sub{font-family:var(--mono);font-size:11px;color:var(--ink-faint);letter-spacing:.14em;text-transform:uppercase}
+.brand{display:flex;align-items:baseline;gap:12px;margin:0 14px 0 4px}
+.brand .glyph{font-size:16px;font-weight:600;white-space:nowrap}
+.brand .glyph b{color:inherit;font-weight:inherit}
+.brand .sub{font-size:12px;color:var(--ink-dim);white-space:nowrap}
 .topbar .spacer{flex:1}
-.file-state{font-family:var(--mono);font-size:12px;color:var(--ink-dim);max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-state{font-size:12px;color:var(--ink-dim);max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:6px}
 
 .main{display:grid;grid-template-columns:270px 1fr 300px;min-height:0}
 @media (max-width:1100px){ .main{grid-template-columns:230px 1fr 260px} }
@@ -48,172 +79,196 @@ input,button{font-size:14px}
   .main{grid-template-columns:1fr;grid-template-rows:auto minmax(320px,1fr) auto;overflow:auto}
   .col{max-height:none!important}
 }
-.col{background:var(--panel);min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.col{background:var(--bg);min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .col.left{border-right:1px solid var(--line)}
 .col.right{border-left:1px solid var(--line)}
-.col .scroll{overflow:auto;padding:14px;display:flex;flex-direction:column;gap:16px}
+.col .scroll{overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
 
 .stage{background:var(--canvas-bg);position:relative;min-height:0;display:flex;flex-direction:column}
 .stage canvas{flex:1;min-height:0;width:100%;display:block;touch-action:none}
 .stage .hud{
   position:absolute;left:12px;top:12px;font-family:var(--mono);font-size:11px;
-  color:var(--ink-faint);pointer-events:none;line-height:1.7
+  color:#919191;pointer-events:none;line-height:1.7
 }
-.stage .hud b{color:var(--edit)}
+.stage .hud b{color:#33aaff}
 .stage .toolbar{
-  position:absolute;right:12px;top:12px;display:flex;gap:6px;background:rgba(20,24,32,.7);
-  backdrop-filter:blur(4px);padding:6px;border:1px solid var(--line);border-radius:var(--radius)
+  position:absolute;right:12px;top:12px;display:flex;gap:4px;background:rgba(38,38,38,.82);
+  backdrop-filter:blur(4px);padding:4px;border:1px solid rgba(255,255,255,.10);border-radius:var(--radius)
 }
 .stage .toolbar button{
-  width:34px;height:34px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink-dim);
-  border-radius:7px;display:grid;place-items:center;font-size:13px
+  width:32px;height:32px;border:none;background:transparent;color:#c6c6c6;
+  border-radius:8px;display:grid;place-items:center;font-size:13px
 }
-.stage .toolbar button:hover{color:var(--ink);border-color:var(--edit)}
-.stage .toolbar button.on{color:var(--edit);border-color:var(--edit);background:var(--edit-soft)}
+.stage .toolbar button:hover{color:#fff;background:rgba(255,255,255,.12)}
+.stage .toolbar button.on{color:#fff;background:#0096fa}
 
-/* ===== BLOCKS ===== */
-.block{background:var(--panel-2);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
-.block h3{margin:0 0 10px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim);font-weight:600}
-.hint{font-size:12px;color:var(--ink-faint);margin:0}
+/* ===== BLOCKS（突合せ校正ツールのパネル見出しと同じ構成） ===== */
+.block{background:var(--panel);border:1px solid var(--line);padding:12px 14px}
+.block h3{margin:-12px -14px 12px;padding:9px 14px;font-size:13px;font-weight:600;color:var(--ink);background:var(--panel-2);border-bottom:1px solid var(--line)}
+.block h3:not(:first-child){margin-top:12px;border-top:1px solid var(--line)}
+.hint{font-size:12px;color:var(--ink-dim);margin:0}
 
 .charline{display:flex;gap:8px}
 .charline input{
-  flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);color:var(--ink);
-  border-radius:8px;padding:9px 11px;font-size:20px;text-align:center;font-family:var(--ui)
+  flex:1;min-width:0;background:var(--panel);border:1px solid var(--line-strong);color:var(--ink);
+  border-radius:var(--radius);padding:6px 10px;font-size:20px;text-align:center;font-family:var(--ui)
 }
-.charline input:focus{outline:none;border-color:var(--edit)}
+.charline input:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
 
 .btn{
-  border:1px solid var(--line);background:var(--panel);color:var(--ink);
-  padding:9px 12px;border-radius:8px;width:100%;text-align:center;transition:.12s
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--h-control);
+  border:none;background:var(--control);color:var(--ink);font-weight:500;line-height:1.3;
+  padding:3px 12px;border-radius:var(--radius);width:100%;text-align:center;transition:background-color .12s
 }
-.btn:hover{border-color:var(--edit);color:#fff}
-.btn.accent{background:var(--edit);border-color:var(--edit);color:#06231f;font-weight:700}
-.btn.accent:hover{filter:brightness(1.08)}
-.btn.donor{background:var(--donor);border-color:var(--donor);color:#2c1e00;font-weight:700}
+.btn:hover{background:var(--control-hover)}
+.btn.accent{background:var(--edit);color:var(--on-edit);font-weight:700}
+.btn.accent:hover{background:var(--edit-hover)}
+.btn.donor{background:var(--donor);color:var(--on-donor);font-weight:700}
 .btn.donor:hover{filter:brightness(1.06)}
-.btn.ghost{background:transparent}
-.btn:disabled{opacity:.4;cursor:not-allowed;border-color:var(--line);color:var(--ink-faint)}
+.btn.ghost{background:var(--control)}
+.btn.ghost:hover{background:var(--control-hover)}
+.btn:disabled{opacity:.45;cursor:not-allowed;scale:1}
+.btn:disabled:hover{filter:none}
+.btn.ghost:disabled:hover,.btn:not(.accent):not(.donor):disabled:hover{background:var(--control)}
+.btn.accent:disabled:hover{background:var(--edit)}
+.btn.donor:disabled:hover{background:var(--donor)}
 .btnrow{display:flex;gap:8px}
 .btnrow .btn{width:auto;flex:1}
 
-.mini-canvas{width:100%;aspect-ratio:1;background:var(--canvas-bg);border:1px solid var(--line);border-radius:8px;display:block;cursor:pointer;touch-action:none}
+.mini-canvas{width:100%;aspect-ratio:1;background:var(--canvas-bg);border:1px solid var(--line);border-radius:var(--radius-xs);display:block;cursor:pointer;touch-action:none}
 
-.cand-grid{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.cand{display:flex;gap:10px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
-.cand canvas{width:52px;height:52px;flex:none;background:var(--canvas-bg);border:1px solid var(--line);border-radius:6px}
+.cand-grid{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.cand{display:flex;gap:10px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:var(--radius-xs);background:var(--panel)}
+.cand canvas{width:52px;height:52px;flex:none;background:var(--canvas-bg);border:1px solid var(--line);border-radius:var(--radius-xs)}
 .cand .cinfo{flex:1;min-width:0}
 .cand .cinfo .cch{font-size:20px;line-height:1.1}
-.cand .cinfo .ctag{font-family:var(--mono);font-size:10px;color:var(--edit);letter-spacing:.04em}
-.cand .cbtns{display:flex;flex-direction:column;gap:5px}
-.cand .cbtns button{border:1px solid var(--line);background:var(--panel-2);color:var(--ink-dim);border-radius:6px;padding:4px 9px;font-size:11px}
-.cand .cbtns .rep{background:var(--edit);border-color:var(--edit);color:#06231f;font-weight:700}
-.cand .cbtns button:hover{filter:brightness(1.08)}
+.cand .cinfo .ctag{font-size:11px;color:var(--edit-ink);font-weight:600}
+.cand .cbtns{display:flex;flex-direction:column;gap:4px}
+.cand .cbtns button{border:none;background:var(--control);color:var(--ink);border-radius:8px;min-height:26px;padding:0 9px;font-size:12px;font-weight:500}
+.cand .cbtns .rep{background:var(--edit);color:var(--on-edit);font-weight:700}
+.cand .cbtns button:hover{background:var(--control-hover)}
+.cand .cbtns .rep:hover{background:var(--edit-hover)}
 
-.parts-group-title{font-size:11px;letter-spacing:.08em;color:var(--donor);margin:14px 0 8px;font-weight:600}
+.parts-group-title{font-size:12px;color:var(--donor-ink);margin:14px 0 8px;font-weight:600}
 .parts-group-title:first-child{margin-top:2px}
 .parts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px}
-.part-item{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);color:var(--ink-dim);cursor:pointer;transition:.12s}
+.part-item{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;border:1px solid var(--line);border-radius:var(--radius-xs);background:var(--panel);color:var(--ink-dim);cursor:pointer;transition:.12s}
 .part-item:hover{border-color:var(--donor);color:var(--ink);background:var(--donor-soft)}
-.part-item canvas{width:46px;height:46px;background:var(--canvas-bg);border:1px solid var(--line);border-radius:6px}
+.part-item canvas{width:46px;height:46px;background:var(--canvas-bg);border:1px solid var(--line);border-radius:var(--radius-xs)}
 .part-item .pch{font-size:15px;line-height:1}
-.contours{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.contours{display:flex;flex-direction:column;gap:4px;margin-top:10px}
 .contours .row{
-  display:flex;align-items:center;gap:9px;padding:7px 9px;border:1px solid var(--line);
-  border-radius:7px;background:var(--panel);font-family:var(--mono);font-size:12px;color:var(--ink-dim);cursor:pointer
+  display:flex;align-items:center;gap:9px;padding:6px 9px;border:1px solid var(--line);
+  border-radius:var(--radius-xs);background:var(--panel);font-size:12px;color:var(--ink-dim);cursor:pointer
 }
-.contours .row .dot{width:9px;height:9px;border-radius:50%;background:var(--ink-faint);flex:none}
-.contours .row.sel{border-color:var(--donor);color:var(--ink)}
+.contours .row:hover{background:var(--control)}
+.contours .row .dot{width:8px;height:8px;border-radius:50%;background:var(--ink-faint);flex:none}
+.contours .row.sel{border-color:var(--donor);background:var(--donor-soft);color:var(--ink)}
 .contours .row.sel .dot{background:var(--donor)}
 
-.edited-list{display:flex;flex-direction:column;gap:5px}
+.edited-list{display:flex;flex-direction:column;gap:4px}
 .edited-list .item{
-  display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);
-  border-radius:8px;background:var(--panel);cursor:pointer
+  display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--line);
+  border-radius:var(--radius-xs);background:var(--panel);cursor:pointer
 }
-.edited-list .item:hover{border-color:var(--edit)}
+.edited-list .item:hover{background:var(--control)}
 .edited-list .item.active{border-color:var(--edit);background:var(--edit-soft)}
 .edited-list .item .ch{font-size:22px;line-height:1;width:26px;text-align:center}
-.edited-list .item .meta{font-family:var(--mono);font-size:11px;color:var(--ink-faint);flex:1}
-.edited-list .item .rm{color:var(--ink-faint);border:none;background:none;font-size:15px;padding:2px 6px}
-.edited-list .item .rm:hover{color:var(--danger)}
-.empty{font-size:12px;color:var(--ink-faint);text-align:center;padding:16px 8px;border:1px dashed var(--line);border-radius:8px}
+.edited-list .item .meta{font-size:11px;color:var(--ink-dim);flex:1}
+.edited-list .item .rm{color:var(--ink-faint);border:none;background:none;font-size:15px;padding:2px 6px;border-radius:6px}
+.edited-list .item .rm:hover{color:var(--danger);background:var(--danger-soft)}
+.empty{font-size:12px;color:var(--ink-dim);text-align:center;padding:16px 8px;border:1px dashed var(--line-strong)}
 
-.bulk-input{width:100%;min-height:56px;resize:vertical;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:9px 11px;font-size:16px;line-height:1.5;font-family:var(--ui)}
-.bulk-input:focus{outline:none;border-color:var(--edit)}
-.list-legend{display:flex;gap:14px;margin:10px 0 6px;font-size:11px;color:var(--ink-faint)}
+.bulk-input{width:100%;min-height:56px;resize:vertical;background:var(--panel);border:1px solid var(--line-strong);color:var(--ink);border-radius:var(--radius);padding:8px 10px;font-size:16px;line-height:1.5;font-family:var(--ui)}
+.bulk-input:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
+.list-legend{display:flex;gap:14px;margin:10px 0 6px;font-size:12px;color:var(--ink-dim)}
 .list-legend span{display:inline-flex;align-items:center;gap:5px}
 .list-legend i.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
 i.dot.done{background:var(--edit)}
 i.dot.todo{background:var(--ink-faint)}
-.edited-list .item .badge{font-family:var(--mono);font-size:9px;padding:2px 6px;border-radius:999px;border:1px solid;white-space:nowrap}
-.badge.done{color:var(--edit);border-color:var(--edit)}
-.badge.todo{color:var(--ink-faint);border-color:var(--line)}
+.edited-list .item .badge{display:inline-flex;align-items:center;min-height:18px;font-size:11px;font-weight:700;padding:0 7px;border-radius:999px;border:none;white-space:nowrap}
+.badge.done{color:var(--on-edit);background:var(--edit)}
+.badge.todo{color:var(--ink-dim);background:var(--control)}
 .edited-list .item.todo .ch{color:var(--ink-dim)}
-.dz-json b{color:var(--donor)}
+.dz-json b{color:var(--ink)}
 .dz-json.hot{border-color:var(--donor);background:var(--donor-soft);color:var(--ink)}
 
-.count-pill{font-family:var(--mono);font-size:11px;color:var(--edit);border:1px solid var(--edit);border-radius:999px;padding:2px 9px}
+.count-pill{display:inline-flex;align-items:center;min-height:22px;font-size:12px;font-weight:600;color:var(--ink-dim);background:var(--control);border-radius:999px;padding:0 10px;margin-right:6px;white-space:nowrap}
 
 /* ===== DROP / BANNER ===== */
-.dropzone{
-  border:1.5px dashed var(--line);border-radius:var(--radius);padding:22px 14px;text-align:center;
-  color:var(--ink-dim);background:var(--bg);transition:.15s
+/* 収録フォントのプルダウン（突合せ校正ツールの select と同じ見た目） */
+.preset-select{
+  min-height:var(--h-control);width:100%;background:var(--panel);border:1px solid var(--line-strong);color:var(--ink);
+  border-radius:var(--radius);padding:3px 28px 3px 8px;font-size:13px;font-family:var(--ui);appearance:none;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23777' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 9px center
 }
-.dropzone.hot{border-color:var(--edit);color:var(--ink);background:var(--edit-soft)}
-.dropzone b{color:var(--ink)}
-.dropzone small{display:block;margin-top:6px;color:var(--ink-faint);font-size:11px}
+.preset-select:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
+.preset-row{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.face-pick{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.exp-row input[type=text]{width:240px;background:var(--panel);border:1px solid var(--line-strong);color:var(--ink);border-radius:var(--radius-xs);padding:6px 9px;font-size:13px}
+.exp-row input[type=text]:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
+.exp-row input[type=text]:disabled{opacity:.45}
+.exp-row input.bad{border-color:var(--danger);background:var(--danger-soft)}
 
-.banner{padding:10px 12px;border-radius:8px;font-size:12.5px;line-height:1.5}
-.banner.warn{background:rgba(242,182,87,.1);border:1px solid var(--donor);color:#f3c982}
-.banner.err{background:rgba(242,102,90,.1);border:1px solid var(--danger);color:#f2938a}
-.banner.ok{background:var(--edit-soft);border:1px solid var(--edit);color:#7ee9dc}
+.dropzone{
+  border:1px dashed var(--line-strong);padding:22px 14px;text-align:center;
+  color:var(--ink-dim);background:var(--panel);transition:background .12s,border-color .12s
+}
+.dropzone.hot{border:2px solid var(--accent);color:var(--ink);background:var(--accent-soft)}
+.dropzone b{color:var(--ink);font-size:14px;font-weight:600}
+.dropzone small{display:block;margin-top:6px;color:var(--ink-dim);font-size:12px}
+
+.banner{padding:8px 12px;font-size:12px;line-height:1.5}
+.banner.warn{background:var(--warn-soft);color:var(--on-warn-soft)}
+.banner.err{background:var(--danger-soft);color:var(--danger)}
+.banner.ok{background:var(--ok-soft);color:var(--ok-ink)}
 
 .overlay{
-  position:fixed;inset:0;background:rgba(8,10,14,.72);display:none;place-items:center;z-index:40;padding:20px
+  position:fixed;inset:0;background:var(--backdrop);display:none;place-items:center;z-index:40;padding:20px
 }
 .overlay.show{display:grid}
-.modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:520px;width:100%;padding:22px}
-.modal h2{margin:0 0 8px;font-size:17px}
+.modal{background:var(--panel);border:none;border-radius:var(--radius-l);box-shadow:0 0 0 1px var(--line-strong);max-width:520px;width:100%;padding:22px}
+.modal h2{margin:0 0 8px;font-size:17px;font-weight:600}
 .modal p{color:var(--ink-dim);font-size:13px;margin:8px 0}
-.modal .code{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--ink-dim);white-space:pre-wrap;margin:12px 0}
+.modal .code{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-xs);padding:10px;color:var(--ink-dim);white-space:pre-wrap;margin:12px 0}
 
 /* ===== EXPORT PRE-CHECK modal ===== */
 .exp-modal{max-width:none;width:60vw;min-width:560px;height:83vh;min-height:440px;display:flex;flex-direction:column;padding:0;overflow:hidden}
 @media (max-width:900px){ .exp-modal{width:92vw;min-width:0;height:80vh} }
-.exp-head{padding:20px 22px 0;flex:none}
+.exp-head{padding:16px 22px 12px;flex:none;border-bottom:1px solid var(--line)}
 .exp-head h2{margin:0 0 4px;font-size:17px}
-.exp-body{overflow:auto;padding:14px 22px 6px;display:flex;flex-direction:column;gap:14px}
-.exp-sec{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
-.exp-sec h3{margin:0 0 12px;font-size:16px;letter-spacing:.01em;text-transform:none;color:var(--edit);font-weight:700;padding-bottom:9px;border-bottom:1px solid var(--line)}
+.exp-body{overflow:auto;padding:14px 22px 6px;display:flex;flex-direction:column;gap:12px;background:var(--bg)}
+.exp-sec{background:var(--panel);border:1px solid var(--line);padding:12px 14px}
+.exp-sec h3{margin:-12px -14px 12px;padding:9px 14px;font-size:14px;text-transform:none;color:var(--ink);font-weight:600;background:var(--panel-2);border-bottom:1px solid var(--line)}
 .exp-row{display:flex;align-items:center;gap:10px;margin:7px 0}
 .exp-row label{flex:1;font-size:13px;color:var(--ink-dim)}
 .exp-row .val{font-size:13px;color:var(--ink);font-family:var(--mono);text-align:right;word-break:break-all}
-.exp-row input[type=number]{width:120px;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:7px 9px;font-family:var(--mono);font-size:13px;text-align:right}
-.exp-row input[type=number]:focus{outline:none;border-color:var(--edit)}
-.exp-row input.bad{border-color:var(--danger);background:rgba(242,102,90,.09)}
+.exp-row input[type=number]{width:120px;background:var(--panel);border:1px solid var(--line-strong);color:var(--ink);border-radius:var(--radius-xs);padding:6px 9px;font-family:var(--mono);font-size:13px;text-align:right}
+.exp-row input[type=number]:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
+.exp-row input.bad{border-color:var(--danger);background:var(--danger-soft)}
 .exp-cps{display:flex;flex-wrap:wrap;gap:8px}
-.exp-chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:8px;padding:7px 11px;font-size:13px;color:var(--ink-dim);cursor:pointer;user-select:none}
+.exp-chip{display:inline-flex;align-items:center;gap:7px;border:none;background:var(--control);border-radius:var(--radius);padding:6px 11px;font-size:13px;color:var(--ink);cursor:pointer;user-select:none}
 .exp-chip input{accent-color:var(--edit)}
-.exp-chip.bad{border-color:var(--danger);color:#f2938a}
-.exp-note{font-size:12px;color:var(--ink-faint);margin:8px 0 0;line-height:1.6}
+.exp-chip.bad{background:var(--danger-soft);color:var(--danger)}
+.exp-note{font-size:12px;color:var(--ink-dim);margin:8px 0 0;line-height:1.6}
 .exp-ref{font-family:var(--mono);color:var(--ink-dim)}
-.exp-warn{font-size:12.5px;color:#f2938a;margin:8px 0 0;line-height:1.6;display:none}
+.exp-warn{font-size:12px;color:var(--danger);background:var(--danger-soft);padding:8px 12px;margin:8px 0 0;line-height:1.6;display:none}
 .exp-warn.on{display:block}
-.exp-adv{font-size:12.5px;color:#f3c982;margin:8px 0 0;line-height:1.6;display:none}
+.exp-adv{font-size:12px;color:var(--on-warn-soft);background:var(--warn-soft);padding:8px 12px;margin:8px 0 0;line-height:1.6;display:none}
 .exp-adv.on{display:block}
 .exp-lh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 2px}
 .exp-lh label{font-size:13px;color:var(--ink-dim)}
-.exp-lh input[type=number]{width:72px;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:6px 8px;font-family:var(--mono);font-size:13px;text-align:right}
-.exp-lh input[type=number]:focus{outline:none;border-color:var(--edit)}
+.exp-lh input[type=number]{width:72px;background:var(--panel);border:1px solid var(--line-strong);color:var(--ink);border-radius:var(--radius-xs);padding:5px 8px;font-family:var(--mono);font-size:13px;text-align:right}
+.exp-lh input[type=number]:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
 .exp-mgrp{border-top:1px solid var(--line);margin-top:10px;padding-top:9px}
-.exp-mtitle{font-size:12.5px;color:var(--ink);font-weight:600;margin:0 0 6px}
+.exp-mtitle{font-size:13px;color:var(--ink);font-weight:600;margin:0 0 6px}
 .exp-mtitle .exp-ref{font-weight:400}
-.exp-readout{font-size:12.5px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:10px 0 0;line-height:1.7}
+.exp-readout{font-size:12px;color:var(--ink);background:var(--panel-2);border:1px solid var(--line);padding:8px 10px;margin:10px 0 0;line-height:1.7}
 .exp-opt{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--ink);margin:8px 0;cursor:pointer}
 .exp-opt input{accent-color:var(--edit);width:16px;height:16px}
-.exp-foot{display:flex;gap:8px;padding:14px 22px 20px;border-top:1px solid var(--line);flex:none}
-.exp-foot .btn{width:auto;flex:1}
+.exp-foot{display:flex;gap:8px;padding:12px 22px 16px;border-top:1px solid var(--line);flex:none}
+.exp-foot .btn{width:auto;flex:1;min-height:40px;font-size:14px}
 
 /* ===== HELP (large tabbed) modal ===== */
 .modal.help-modal{
@@ -221,63 +276,64 @@ i.dot.todo{background:var(--ink-faint)}
   padding:0;display:flex;flex-direction:column;overflow:hidden
 }
 @media (max-width:900px){ .modal.help-modal{width:92vw;min-width:0;height:80vh} }
-.help-head{display:flex;align-items:center;gap:14px;padding:18px 26px 0;flex:none}
-.help-head h2{margin:0;font-size:20px;letter-spacing:.01em}
+.help-head{display:flex;align-items:center;gap:10px;padding:8px 12px 8px 20px;min-height:52px;flex:none}
+.help-head h2{margin:0;font-size:17px;font-weight:600}
 .help-head .hspacer{flex:1}
-.help-x{width:34px;height:34px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink-dim);border-radius:8px;font-size:18px;display:grid;place-items:center}
-.help-x:hover{color:var(--ink);border-color:var(--edit)}
-.help-tabs{display:flex;gap:8px;padding:14px 26px 0;flex:none}
+.help-x{width:32px;height:32px;border:none;background:transparent;color:var(--ink);border-radius:var(--radius);font-size:16px;display:grid;place-items:center}
+.help-x:hover{background:var(--control-hover)}
+.help-tabs{display:inline-flex;gap:2px;margin:0 20px 10px;padding:2px;border-radius:var(--radius);background:var(--control);align-self:flex-start;flex:none}
 .help-tab{
-  appearance:none;border:1px solid var(--line);border-bottom:none;background:var(--panel-2);color:var(--ink-dim);
-  padding:11px 20px;border-radius:10px 10px 0 0;font-size:14px;font-family:var(--ui);cursor:pointer;transition:.12s
+  appearance:none;border:none;background:transparent;color:var(--ink-dim);
+  min-height:28px;padding:2px 14px;border-radius:8px;font-size:13px;font-family:var(--ui);cursor:pointer;transition:background-color .12s
 }
-.help-tab:hover{color:var(--ink)}
-.help-tab.on{color:var(--edit);border-color:var(--line);background:var(--panel);position:relative;top:1px;font-weight:600}
-.help-body{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--line);padding:22px 26px 26px;background:var(--panel)}
+.help-tab:hover{background:var(--control);color:var(--ink)}
+.help-tab.on,.help-tab.on:hover{color:var(--on-accent);background:var(--accent);font-weight:600}
+.help-body{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--line);padding:20px 24px 24px;background:var(--panel)}
 .help-panel{display:none;animation:helpfade .18s ease}
 .help-panel.on{display:block}
 @keyframes helpfade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-.help-panel h3{margin:0 0 10px;font-size:14px;color:var(--edit);letter-spacing:.02em}
-.help-panel h3.donor-h{color:var(--donor)}
-.help-sec{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:0 0 16px}
+.help-panel h3{margin:0 0 10px;font-size:14px;font-weight:600;color:var(--ink)}
+.help-panel h3.donor-h{color:var(--ink)}
+.help-sec{background:var(--panel);border:1px solid var(--line);padding:14px 16px;margin:0 0 12px}
 .help-sec:last-child{margin-bottom:0}
-.help-panel p{color:var(--ink-dim);font-size:13.5px;line-height:1.75;margin:8px 0}
+.help-panel p{color:var(--ink-dim);font-size:13px;line-height:1.75;margin:8px 0}
 .help-panel p:first-of-type{margin-top:0}
 .flow-steps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 0}
-.flow-steps .step{display:inline-flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:13px;color:var(--ink)}
-.flow-steps .step b{color:var(--edit)}
+.flow-steps .step{display:inline-flex;align-items:center;gap:7px;background:var(--control);border:none;border-radius:999px;padding:5px 12px;font-size:13px;color:var(--ink)}
+.flow-steps .step b{color:var(--ink)}
 .flow-steps .arr{color:var(--ink-faint)}
 .help-panel .keys{gap:8px 14px}
-.step-num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--donor);color:#2c1e00;font-weight:700;font-size:12px;margin-right:8px;flex:none}
+.step-num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-weight:600;font-size:12px;margin-right:8px;flex:none}
 .checklist{display:flex;flex-direction:column;gap:9px;margin-top:4px}
 .checklist span{display:flex;gap:9px;align-items:flex-start;font-size:13px;color:var(--ink-dim)}
-.checklist span::before{content:"☐";color:var(--donor);font-size:15px;line-height:1.3}
+.checklist span::before{content:"☐";color:var(--ink);font-size:15px;line-height:1.3}
 
-.kbd{font-family:var(--mono);font-size:11px;background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--ink-dim)}
-.keys{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:12px;color:var(--ink-faint);align-items:center}
+.kbd{font-family:var(--mono);font-size:11px;background:var(--control);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--ink)}
+.keys{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:12px;color:var(--ink-dim);align-items:center}
 .keys span{display:inline-flex;gap:5px;align-items:center}
-a.link{color:var(--edit);text-decoration:none}
+a.link{color:var(--edit-ink);text-decoration:none}
 a.link:hover{text-decoration:underline}
 .divider{height:1px;background:var(--line);margin:2px 0}
 
 /* ===== RIBBON ===== */
-.ribbon{display:flex;align-items:stretch;justify-content:center;gap:0;padding:6px 10px;background:var(--panel-2);border-bottom:1px solid var(--line);overflow-x:auto}
-.tgroup{display:flex;flex-direction:column;gap:4px;padding:0 12px;border-right:1px solid var(--line)}
+.ribbon{display:flex;align-items:stretch;justify-content:center;justify-content:safe center;gap:0;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto}
+.tgroup{display:flex;flex-direction:column;gap:3px;padding:0 12px;border-right:1px solid var(--line)}
 .tgroup:last-child{border-right:none}
-.tgroup .tlabel{font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);padding-left:2px}
-.tgroup .trow{display:flex;gap:5px}
-.tbtn{display:flex;align-items:center;gap:6px;height:34px;padding:0 11px;border:1px solid var(--line);background:var(--panel);color:var(--ink-dim);border-radius:7px;font-size:12.5px;white-space:nowrap;transition:.12s}
+.tgroup .tlabel{font-size:11px;color:var(--ink-dim);padding-left:2px}
+.tgroup .trow{display:flex;gap:4px}
+.tbtn{display:flex;align-items:center;gap:6px;height:var(--h-control);padding:0 11px;border:none;background:var(--control);color:var(--ink);border-radius:var(--radius);font-size:12px;font-weight:500;white-space:nowrap;transition:background-color .12s}
 .tbtn .ic{font-size:14px;line-height:1}
-.tbtn:hover{color:var(--ink);border-color:var(--edit)}
-.tbtn.on{color:var(--edit);border-color:var(--edit);background:var(--edit-soft)}
-.tbtn:disabled{opacity:.38;cursor:not-allowed;border-color:var(--line);color:var(--ink-faint)}
-.tbtn.icon-only{padding:0;width:34px;justify-content:center}
-@media (max-width:760px){ .tbtn .tx{display:none} .tbtn{padding:0;width:34px;justify-content:center} }
+.tbtn:hover{background:var(--control-hover)}
+.tbtn.on,.tbtn.on:hover{color:var(--on-accent);background:var(--accent);font-weight:600}
+.tbtn:disabled{opacity:.45;cursor:not-allowed;scale:1}
+.tbtn:disabled:hover{background:var(--control)}
+.tbtn.icon-only{padding:0;width:var(--h-control);justify-content:center}
+@media (max-width:760px){ .tbtn .tx{display:none} .tbtn{padding:0;width:var(--h-control);justify-content:center} }
 #tipChip{position:fixed;z-index:99999;pointer-events:none;display:none;max-width:270px;
-  padding:7px 10px;border:1px solid var(--edit);background:var(--panel-2);color:var(--ink);
-  border-radius:7px;font-size:12px;line-height:1.55;box-shadow:0 6px 22px rgba(0,0,0,.45)}
-#tipChip b{color:var(--ink)}
-#tipChip .k{font-family:var(--mono);color:var(--edit);font-size:11px;padding:0 2px}
+  padding:7px 10px;border:none;background:var(--accent);color:var(--on-accent);
+  border-radius:var(--radius-xs);font-size:12px;line-height:1.55;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+#tipChip b{color:inherit}
+#tipChip .k{font-family:var(--mono);color:inherit;opacity:.75;font-size:11px;padding:0 2px}
 </style>
 </head>
 <body>
@@ -292,7 +348,7 @@ a.link:hover{text-decoration:underline}
     <div class="spacer"></div>
     <div class="file-state" id="fileState">フォント未読み込み</div>
     <span class="count-pill" id="countPill">編集 0 字</span>
-    <input type="file" id="fileInput" accept=".ttf,.ttc" hidden>
+    <input type="file" id="fileInput" accept=".ttf,.ttc,.otc" hidden>
     <button class="btn ghost" id="loadBtn" style="width:auto">フォントを開く</button>
     <button class="btn ghost" id="helpBtn" style="width:auto">ヘルプ</button>
   </header>
@@ -353,10 +409,16 @@ a.link:hover{text-decoration:underline}
       <div class="scroll">
         <div class="block" id="dropBlock">
           <h3>1. ベースフォント</h3>
+          <div class="preset-row">
+            <select class="preset-select" id="presetSelect"><option value="">収録フォントから選ぶ…</option></select>
+            <p class="hint" id="presetHint">fonts フォルダ内のフォントを一覧表示します。選ぶとそのまま編集用に読み込みます。</p>
+            <input type="file" id="fontDirInput" webkitdirectory hidden>
+          </div>
           <div class="dropzone" id="dropzone">
             <b>TTFをドラッグ＆ドロップ</b>
-            <small>または「フォントを開く」。Noto Sans JP / 明朝 / ゴシック等の .ttf（TrueType輪郭）</small>
+            <small>または「フォントを開く」。.ttf / .ttc（TrueType輪郭）。.otf は「OTFをTTFに変換.bat」で変換してから</small>
           </div>
+          <div class="face-pick" id="facePick" style="display:none"></div>
           <div id="fontBanner"></div>
         </div>
 
@@ -456,6 +518,14 @@ a.link:hover{text-decoration:underline}
       <!-- ===== 使い方 ===== -->
       <div class="help-panel on" id="helpPanel-use">
         <div class="help-sec">
+          <h3>フォントの用意（収録フォント・起動方法）</h3>
+          <p><b>収録フォントから選ぶ</b>：左上のプルダウンに、<span class="kbd">fonts</span> フォルダ内のフォントが太さごとに並びます。選ぶとそのまま編集用に読み込みます。GitHub版には再配布できる Noto Sans JP／Noto Serif JP／BIZ UD を同梱しています。</p>
+          <p><b>ローカルで使う</b>：<span class="kbd">起動.bat</span> をダブルクリックすると、fonts フォルダを調べて一覧を作り、ブラウザでツールを開きます（index.html を直接開いた場合は「fonts フォルダを選ぶ」で同じことができます）。</p>
+          <p><b>Windows の標準フォント</b>（MS ゴシック／游ゴシック／游明朝／メイリオ／BIZ UD／UDデジタル教科書体／Century）は <span class="kbd">Windowsフォントを集める.bat</span> で <span class="kbd">fonts\windows</span> にコピーされます。Microsoft のフォントは再配布できないため、GitHub には置いていません。編集したフォントの配布も、元フォントのライセンスを確認してください。</p>
+          <p><b>FontForge の作業は不要になりました</b>：配布用の独自フォント名・スタイル（Regular）・コードページ（932）は、書き出し前の設定確認でまとめて設定できます。</p>
+        </div>
+
+        <div class="help-sec">
           <h3>基本の流れ</h3>
           <div class="flow-steps">
             <span class="step"><b>①</b> TTFを開く</span><span class="arr">→</span>
@@ -515,9 +585,9 @@ a.link:hover{text-decoration:underline}
 
         <div class="help-sec">
           <h3>対応フォントと確認</h3>
-          <p>TrueType輪郭（glyf）の <b>.ttf</b> に対応（游明朝／游ゴシック／IPAex／Noto Sans JP static 等）。<b>CFF形式（.otf / Noto Sans CJK）は非対応</b>。可変フォント（VF）は既定インスタンスにのみ適用（静的化推奨）。</p>
+          <p>TrueType輪郭（glyf）の <b>.ttf</b> と <b>.ttc</b>（複数書体入り。開くと書体を選べます）に対応（游明朝／游ゴシック／MS ゴシック／Noto Sans JP static 等）。<b>CFF形式（.otf / Noto Sans CJK）はそのままでは開けません</b>。下の変換バッチでTTFにしてから使います。可変フォント（VF）は既定インスタンスにのみ適用（静的化推奨）。</p>
           <p><b>ベースに何を使うか（重要）</b>：漢字だけでなく<b>ラテン・かなも入った完全なフォント</b>をベースにしてください（PowerPoint埋め込み対策）。おすすめは <b>言語版「Noto Sans JP」（約1.7万字）</b>です。<b>pan-CJKの「Noto Sans CJK JP」は約6.5万字超</b>で、1つのTTFに収まる上限（65535グリフ）を超えるため<b>単一のTTFにはできません</b>（FontForgeで「単一化」しても『グリフが多すぎます』で失敗します）。CIDの下位フォント（Ideographs等）だけを取り出すと漢字専用になり、これがPowerPointで置換される一因になります。</p>
-          <p><b>中身がCFFの.ttfを渡された場合</b>（拡張子は.ttfでも実体はOTTO＝CFF）：本ツールは弾きます。FontForgeで開き、EMを2048にしてから「ファイル → フォントを出力 → TrueType(TTF)」で書き出すとglyf化されて使えるようになります（検証ダイアログが出たら「生成」で進めてOK）。</p>
+          <p><b>.otf（中身がCFFの.ttf も含む）を使いたい場合</b>：フォントの入ったフォルダを <span class="kbd">OTFをTTFに変換.bat</span> にドラッグ＆ドロップすると、FontForge で一括変換（CIDの単一化・EM 2048・TrueType化）し、<span class="kbd">fonts\converted</span> に保存します。保存したフォントは「収録フォントから選ぶ」に自動で並びます（FontForge のインストールが必要です）。</p>
           <p>書き出し後は FontForge か Windows で開いて表示を確認してください（本ツールも書き出し直後に内部で自己検証します）。配布用に整える手順は「OTF⇒TTF変換案内」タブを参照。</p>
         </div>
 
@@ -647,7 +717,7 @@ a.link:hover{text-decoration:underline}
     </div>
     <div class="exp-body">
       <div class="exp-sec">
-        <h3>登録名（PS Names / TTF名 · 表示のみ）</h3>
+        <h3>登録名（PS Names / TTF名）</h3>
         <div class="exp-row"><label>PostScript名（Fontname）</label><span class="val" id="expPsname">—</span></div>
         <div class="exp-row"><label>フォント名（Family / TTF名1）</label><span class="val" id="expFamily">—</span></div>
         <div class="exp-row"><label>スタイル（Subfamily / TTF名2）</label><span class="val" id="expSubfamily">—</span></div>
@@ -656,8 +726,14 @@ a.link:hover{text-decoration:underline}
         <div class="exp-row"><label>バージョン（TTF名5）</label><span class="val" id="expVersion">—</span></div>
         <div class="exp-row" id="expTypoFamRow" style="display:none"><label>優先ファミリー（TTF名16）</label><span class="val" id="expTypoFam">—</span></div>
         <div class="exp-row" id="expTypoSubRow" style="display:none"><label>優先スタイル（TTF名17）</label><span class="val" id="expTypoSubfam">—</span></div>
-        <p class="exp-warn" id="expSubWarn">スタイルが <b>Regular</b> ではありません。FontForgeの「TTF名」でRegularのみにしてください（本ツールでは名前は変更できません）。</p>
-        <p class="exp-note">名前はFontForge側で設定する項目です（本ツールでは変更不可・確認のみ）。元フォントとの名前衝突を避けるため、独自名になっているか確認してください。</p>
+        <p class="exp-warn" id="expSubWarn">スタイルが <b>Regular</b> ではありません。下の「配布用の独自フォント名に書き換える」をONにすると Regular に揃えます。</p>
+        <div class="exp-mgrp">
+          <label class="exp-opt"><input type="checkbox" id="expRename">配布用の独自フォント名に書き換える（推奨）</label>
+          <div class="exp-row"><label>新しいフォント名（英数字）</label><input type="text" id="expNewFamily" maxlength="60" autocomplete="off" spellcheck="false"></div>
+          <div class="exp-row"><label>日本語のフォント名（任意）</label><input type="text" id="expNewFamilyJa" maxlength="60" autocomplete="off"></div>
+          <p class="exp-warn" id="expNameWarn">英語名は半角英数字・スペース・ハイフンで入力してください。</p>
+          <p class="exp-note">ONにすると、フォント名（TTF名1・4）、スタイル（TTF名2 = Regular）、一意ID（TTF名3）、PostScript名（TTF名6）を新しい名前で作り直します。以前は FontForge で手作業していた項目です。元フォントとの名前の衝突を避けるため、元と違う名前にしてください。著作権表示やライセンスの情報はそのまま残します。</p>
+        </div>
       </div>
       <div class="exp-sec">
         <h3>一般情報・OS/2 主要項目（表示のみ）</h3>
@@ -736,6 +812,7 @@ a.link:hover{text-decoration:underline}
         <p class="exp-note" style="margin-top:0">PowerPointは埋め込みフォントの照合が厳しく、フォントの「自分が何者か」の情報が欠けていると、名前は正しいのに<b>別のフォントに置き換わって</b>字形が反映されないことがあります。下の2つを入れておくと、その照合が通りやすくなります。</p>
         <label class="exp-opt"><input type="checkbox" id="expSetRegular">この字体を「標準（Regular）」として登録する（fsSelection）</label>
         <label class="exp-opt"><input type="checkbox" id="expRecalcUR">収録している文字の範囲（ulUnicodeRange）を自動で設定し直す</label>
+        <label class="exp-opt" id="expDropBmpRow" style="display:none"><input type="checkbox" id="expDropBmp">埋め込みビットマップを削除する（推奨：小さい文字サイズでも編集した字形で表示）</label>
         <p class="exp-warn" id="expRegWarn">このフォントは「標準（Regular）」の目印が無い状態です。PowerPointでの置き換わりの一因になり得ます。上のチェックを入れることを推奨します。</p>
         <p class="exp-note">「標準として登録」＝Regularの目印(REGULARビット)を立てます。「文字範囲を設定し直す」＝実際に入っている文字（かな・漢字・英字など）に合わせて範囲情報を作り直します。どちらも太字/斜体ではない通常のフォント向けの安全な設定です。</p>
       </div>
@@ -764,6 +841,8 @@ a.link:hover{text-decoration:underline}
   </div>
 </div>
 
+<!-- fonts フォルダの一覧（起動.bat が自動生成。GitHub版は同梱の一覧） -->
+<script src="fonts/manifest.js"></script>
 <script>
 "use strict";
 
@@ -773,8 +852,12 @@ a.link:hover{text-decoration:underline}
 const USER_SETTINGS = {
   strings:{
     noFont:"フォント未読み込み",
-    unsupportedCFF:"このフォントはCFF形式(.otf)です。本ツールはTrueType輪郭(.ttf)のみ対応します。TTF版をご用意ください。",
-    unsupportedTTC:"TTCコレクションです。単一のTTFを取り出してからお使いください。",
+    unsupportedCFF:"このフォントはCFF形式(.otf)です。本ツールはTrueType輪郭(.ttf)のみ対応します。フォルダごと「OTFをTTFに変換.bat」にドロップすると、一括でTTFに変換できます。",
+    unsupportedTTC:"TTCコレクションを読み込めませんでした。",
+    ttcPick:(n)=>`このファイルには ${n} 書体が入っています（TTC）。編集する書体を選んでください。`,
+    presetFetchFail:(f)=>`「${f}」を読み込めませんでした。ローカルで index.html を直接開いている場合は「起動.bat」から開くか、下のボタンで fonts フォルダを選んでください。`,
+    presetDirPicked:(n)=>`fonts フォルダから ${n} 個のフォントを検出しました。`,
+    bitmapWarn:"このフォントには埋め込みビットマップ（小さい文字サイズ用の画像）があります。書き出し時に削除しないと、小さいサイズでは編集前の字形が表示されます（書き出し画面で既定で削除します）。",
     parseFail:"フォントを解析できませんでした。TrueType(.ttf)ファイルかご確認ください。",
     noGlyf:"glyfテーブルが見つかりません。TrueType輪郭のフォントではない可能性があります。",
     fontOk:(name,n)=>`読込完了：${name}（グリフ数 ${n.toLocaleString()}）`,
@@ -796,9 +879,9 @@ const USER_SETTINGS = {
   grid:{
     niceSteps:[10,20,25,50,100,200,250,500,1000,2000,2500,5000,10000],
     minPx:22, majorEvery:5,
-    minorColor:"rgba(120,140,180,.07)", majorColor:"rgba(120,140,180,.18)",
-    axisColor:"rgba(120,140,180,.55)", boxColor:"#3a445c",
-    advanceColor:"rgba(242,182,87,.45)", labelColor:"rgba(154,166,189,.6)",
+    minorColor:"rgba(170,170,170,.07)", majorColor:"rgba(170,170,170,.18)",
+    axisColor:"rgba(170,170,170,.55)", boxColor:"#525252",
+    advanceColor:"rgba(240,166,58,.45)", labelColor:"rgba(198,198,198,.6)",
     labelFont:'10px Consolas,"SFMono-Regular",monospace'
   },
   head:{ checkSumAdjustmentOffset:8, indexToLocFormatOffset:50 },
@@ -1055,6 +1138,7 @@ class TTFFont{
     info.isRegularBit = info.fsSelection!=null ? !!(info.fsSelection & 0x40) : false;
     info.isBold = (info.fsSelection!=null && !!(info.fsSelection & 0x20)) || !!(macStyle&1);
     info.isItalic = (info.fsSelection!=null && !!(info.fsSelection & 0x01)) || !!(macStyle&2);
+    if(this.tables["name"]){ const fn=TTFFont.faceNames(TTFFont.readNameRecords(dv,this.tables["name"].offset)); info.familyEn=fn.fam1||fn.en; info.familyJa=fn.ja; info.subEn=fn.enSub; }
     info.uniqueID=this._readNameString(3);
     info.fullName=this._readNameString(4);
     info.version=this._readNameString(5);
@@ -1114,6 +1198,99 @@ class TTFFont{
   clearEdited(gid){ this.editedGlyphs.delete(gid); }
   _round(cs){ return cs.map(c=>c.map(p=>({x:Math.round(p.x),y:Math.round(p.y),on:!!p.on}))); }
 
+  /* ---- TTC（フォントコレクション）: 1書体を単体TTFとして取り出す ---- */
+  static isCollection(buf){ return buf.byteLength>=12 && new DataView(buf).getUint32(0)===0x74746366; }
+  static _faceOffsets(buf){
+    const dv=new DataView(buf); const n=dv.getUint32(8); const offs=[];
+    for(let i=0;i<n;i++) offs.push(dv.getUint32(12+i*4));
+    return offs;
+  }
+  static _faceTables(buf,off){
+    const dv=new DataView(buf); const numTables=dv.getUint16(off+4); const tables={};
+    for(let i=0;i<numTables;i++){
+      const r=off+12+i*16; let tag=""; for(let k=0;k<4;k++) tag+=String.fromCharCode(dv.getUint8(r+k));
+      tables[tag]={offset:dv.getUint32(r+8), length:dv.getUint32(r+12)};
+    }
+    return {sfntVersion:dv.getUint32(off), tables};
+  }
+  /** name テーブルの全レコードを {pid,eid,lid,nid,str} で返す */
+  static readNameRecords(dv,base){
+    const count=dv.getUint16(base+2), storage=base+dv.getUint16(base+4); const out=[];
+    for(let i=0;i<count;i++){
+      const r=base+6+i*12;
+      const pid=dv.getUint16(r), eid=dv.getUint16(r+2), lid=dv.getUint16(r+4), nid=dv.getUint16(r+6);
+      const len=dv.getUint16(r+8), off=dv.getUint16(r+10); let str="";
+      if(pid===3||pid===0){ for(let j=0;j+1<len;j+=2) str+=String.fromCharCode(dv.getUint16(storage+off+j)); }
+      else { for(let j=0;j<len;j++) str+=String.fromCharCode(dv.getUint8(storage+off+j)); }
+      out.push({pid,eid,lid,nid,str,len,off});
+    }
+    return out;
+  }
+  /** 書体名を英語・日本語で取り出す（16/17 の優先名があればそちら） */
+  static faceNames(recs){
+    const pick=(nid,lid)=>{ const r=recs.find(x=>x.pid===3&&x.nid===nid&&(lid==null||x.lid===lid)); return r?r.str:""; };
+    const en=(pick(16,0x409)||pick(1,0x409)||pick(16)||pick(1)||"").trim();
+    const enSub=(pick(17,0x409)||pick(2,0x409)||"").trim();
+    const ja=(pick(16,0x411)||pick(1,0x411)||"").trim();
+    const jaSub=(pick(17,0x411)||pick(2,0x411)||"").trim();
+    const fam1=(pick(1,0x409)||pick(1)||"").trim();
+    return {en,enSub,ja,jaSub,fam1};
+  }
+  static listCollectionFaces(buf){
+    const dv=new DataView(buf);
+    return TTFFont._faceOffsets(buf).map((off,index)=>{
+      const {tables}=TTFFont._faceTables(buf,off);
+      const recs=tables["name"]?TTFFont.readNameRecords(dv,tables["name"].offset):[];
+      return Object.assign({index},TTFFont.faceNames(recs));
+    });
+  }
+  static extractCollectionFace(buf,index){
+    const off=TTFFont._faceOffsets(buf)[index];
+    const {sfntVersion,tables}=TTFFont._faceTables(buf,off);
+    const u8=new Uint8Array(buf); const data={};
+    for(const tag in tables){ const t=tables[tag]; data[tag]=u8.slice(t.offset,t.offset+t.length); }
+    if(data["head"]) new DataView(data["head"].buffer).setUint32(USER_SETTINGS.head.checkSumAdjustmentOffset,0);
+    return TTFFont.buildSfnt(sfntVersion,data).buffer;
+  }
+
+  /* ---- name テーブルを配布用の独自名で作り直す（FontForge の「フォント情報」相当） ---- */
+  static psNameFrom(en){ return (en.replace(/[^A-Za-z0-9-]/g,"").slice(0,54)||"Kyujitai")+"-Regular"; }
+  buildRenamedNameTable(nameU8,{en,ja}){
+    const dv=new DataView(nameU8.buffer,nameU8.byteOffset,nameU8.byteLength);
+    const REPLACED=new Set([1,2,3,4,6,16,17,18,21,22,25]);
+    const kept=TTFFont.readNameRecords(dv,0).filter(r=>!REPLACED.has(r.nid));
+    const ps=TTFFont.psNameFrom(en);
+    const d=new Date(), ymd=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;
+    const add=[];
+    const put=(pid,eid,lid,nid,str)=>add.push({pid,eid,lid,nid,str});
+    for(const [pid,eid,lid] of [[1,0,0],[3,1,0x409]]){
+      put(pid,eid,lid,1,en); put(pid,eid,lid,2,"Regular"); put(pid,eid,lid,3,`${ps};${ymd}`);
+      put(pid,eid,lid,4,en); put(pid,eid,lid,6,ps);
+    }
+    if(ja){ put(3,1,0x411,1,ja); put(3,1,0x411,2,"Regular"); put(3,1,0x411,4,ja); }
+    // 置き換え対象以外の既存レコード（著作権・ライセンス等）は元のバイト列のまま残す
+    const recs=kept.map(r=>({pid:r.pid,eid:r.eid,lid:r.lid,nid:r.nid,raw:nameU8.slice(dv.getUint16(4)+r.off,dv.getUint16(4)+r.off+r.len)}));
+    for(const a of add){
+      let raw;
+      if(a.pid===1){ raw=new Uint8Array([...a.str].map(c=>{ const k=c.charCodeAt(0); return k<128?k:63; })); }
+      else { raw=new Uint8Array(a.str.length*2); const v=new DataView(raw.buffer); for(let i=0;i<a.str.length;i++) v.setUint16(i*2,a.str.charCodeAt(i)); }
+      recs.push({pid:a.pid,eid:a.eid,lid:a.lid,nid:a.nid,raw});
+    }
+    recs.sort((a,b)=>a.pid-b.pid||a.eid-b.eid||a.lid-b.lid||a.nid-b.nid);
+    const headLen=6+recs.length*12; let strLen=0; for(const r of recs) strLen+=r.raw.length;
+    const out=new Uint8Array(headLen+strLen); const ov=new DataView(out.buffer);
+    ov.setUint16(0,0); ov.setUint16(2,recs.length); ov.setUint16(4,headLen);
+    let sp=0;
+    recs.forEach((r,i)=>{
+      const o=6+i*12;
+      ov.setUint16(o,r.pid); ov.setUint16(o+2,r.eid); ov.setUint16(o+4,r.lid); ov.setUint16(o+6,r.nid);
+      ov.setUint16(o+8,r.raw.length); ov.setUint16(o+10,sp);
+      out.set(r.raw,headLen+sp); sp+=r.raw.length;
+    });
+    return out;
+  }
+  hasEmbeddedBitmaps(){ return !!(this.tables["EBDT"]||this.tables["EBLC"]||this.tables["bdat"]||this.tables["bloc"]); }
+
   /* ---- surgical export ---- */
   export(){
     const numGlyphs=this.numGlyphs;
@@ -1158,6 +1335,13 @@ class TTFFont{
     out["glyf"]=glyf; out["loca"]=loca; out["head"]=head; out["maxp"]=maxp;
 
     if(this.infoOverrides) this._applyInfoOverrides(out);
+    if(this.renameTo && out["name"]){
+      out["name"]=this.buildRenamedNameTable(out["name"],this.renameTo);
+      // 名前を Regular にしたので head.macStyle の太字/斜体ビットも外す
+      const hv=new DataView(out["head"].buffer,out["head"].byteOffset,out["head"].byteLength);
+      hv.setUint16(44, hv.getUint16(44) & ~0x3);
+    }
+    if(this.dropBitmaps){ for(const tag of ["EBDT","EBLC","EBSC","bdat","bloc"]) delete out[tag]; }
 
     return this._assemble(out);
   }
@@ -1185,7 +1369,9 @@ class TTFFont{
       dv.setInt16(8, ov.hheaLineGap);
     }
   }
-  _assemble(tablesData){
+  _assemble(tablesData){ return TTFFont.buildSfnt(this.sfntVersion,tablesData); }
+  /** テーブル群から sfnt（TTF）バイナリを組み立てる。各チェックサムと head.checkSumAdjustment も計算 */
+  static buildSfnt(sfntVersion,tablesData){
     const tags=Object.keys(tablesData).sort();
     const numTables=tags.length;
     const headerLen=12+numTables*16;
@@ -1196,19 +1382,19 @@ class TTFFont{
     }
     const total=offset;
     const out=new Uint8Array(total); const dv=new DataView(out.buffer);
-    dv.setUint32(0,this.sfntVersion);
+    dv.setUint32(0,sfntVersion);
     dv.setUint16(4,numTables);
     let sr=1,es=0; while(sr*2<=numTables){ sr*=2; es++; } sr*=16;
     dv.setUint16(6,sr); dv.setUint16(8,es); dv.setUint16(10,numTables*16-sr);
     let dirP=12;
     for(const e of layout){
       for(let i=0;i<4;i++) out[dirP+i]=e.tag.charCodeAt(i);
-      const chk=this._checksum(e.data);
+      const chk=TTFFont.prototype._checksum(e.data);
       dv.setUint32(dirP+4,chk); dv.setUint32(dirP+8,e.offset); dv.setUint32(dirP+12,e.len);
       out.set(e.data,e.offset);
       dirP+=16;
     }
-    const fileChk=this._checksumBuffer(out);
+    const fileChk=TTFFont.prototype._checksumBuffer(out);
     const adj=(USER_SETTINGS.magic.sfntChecksum - fileChk)>>>0;
     const headEntry=layout.find(e=>e.tag==="head");
     dv.setUint32(headEntry.offset+USER_SETTINGS.head.checkSumAdjustmentOffset, adj);
@@ -1220,6 +1406,48 @@ class TTFFont{
 }
 TTFFont.NEW_TO_OLD=(function(){ const s="国國学學体體気氣数數桜櫻医醫円圓声聲売賣広廣従從戦戰検檢権權残殘沢澤浜濱発發県縣真眞経經続續総總観觀読讀豊豐転轉軽輕鉄鐵関關険險雑雜静靜駅驛験驗髪髮黒黑歯齒竜龍仏佛会會伝傳価價剣劍労勞勧勸参參号號営營図圖団團圧壓変變実實対對専專将將属屬庁廳応應悪惡払拂拡擴断斷旧舊昼晝暦曆様樣歴歷毎每浅淺済濟温溫湾灣満滿灯燈点點焼燒状狀独獨獣獸礼禮禅禪称稱穂穗窃竊絵繪継繼縦縱繊纖聴聽胆膽脳腦臓臟舎舍芸藝荘莊薬藥虚虛虫蟲蛍螢装裝覧覽触觸訳譯証證譲讓辞辭郷鄉酔醉釈釋銭錢録錄隠隱霊靈頼賴顕顯騒騷駆驅麦麥黄黃齢齡廃廢弾彈径徑恵惠戸戶捜搜摂攝暁曉曽曾楼樓歓歡殻殼浄淨渇渴渋澀滝瀧炉爐犠犧猟獵畳疊秘祕穏穩縄繩缶罐翻飜茎莖蚕蠶覇霸誉譽謡謠践踐鋳鑄鎮鎭陥陷鶏鷄寿壽巻卷帯帶帰歸拝拜掲揭揺搖横橫楽樂蔵藏斎齋賛贊双雙壊壞壮壯囲圍桟棧湿濕争爭党黨条條乱亂徳德弥彌万萬亜亞斉齊児兒徴徵与與挙擧覚覺献獻収收単單択擇拠據亀龜尽盡巌巖圏圈塩鹽勲勳勅敕画畫"; const m={}; for(let i=0;i+1<s.length;i+=2){ m[s.charCodeAt(i)]=s.charCodeAt(i+1); } return m; })();
 TTFFont.NEW_TO_OLD_MULTI=(function(){ const map={"弁":["辨","瓣","辯"],"台":["臺","颱"],"余":["餘"],"予":["豫"],"渋":["澁","澀"]}; const out={}; for(const k in map){ out[k.codePointAt(0)]=map[k].map(c=>c.codePointAt(0)); } return out; })();
+
+/* =========================================================================
+   FONT CATALOG（fonts フォルダのファイル名 → プルダウンの表示名）
+   ・group：プルダウンの見出し ／ label：太さ ／ prefer：TTC内で選ぶ書体の英語名
+   ・一覧に無いファイルも「その他」として表示される
+========================================================================= */
+const FONT_CATALOG = {
+  windowsFiles:{
+    "msgothic.ttc":["MS ゴシック","標準","MS Gothic"],
+    "msmincho.ttc":["MS 明朝","標準","MS Mincho"],
+    "yugothl.ttc":["游ゴシック","Light","Yu Gothic"],
+    "yugothr.ttc":["游ゴシック","Regular","Yu Gothic"],
+    "yugothm.ttc":["游ゴシック","Medium","Yu Gothic"],
+    "yugothb.ttc":["游ゴシック","Bold","Yu Gothic"],
+    "yuminl.ttf":["游明朝","Light"],
+    "yumin.ttf":["游明朝","Regular"],
+    "yumindb.ttf":["游明朝","DemiBold"],
+    "meiryo.ttc":["メイリオ","Regular","Meiryo"],
+    "meiryob.ttc":["メイリオ","Bold","Meiryo"],
+    "biz-udgothicr.ttc":["BIZ UDゴシック（Windows）","Regular","BIZ UDGothic"],
+    "biz-udgothicb.ttc":["BIZ UDゴシック（Windows）","Bold","BIZ UDGothic"],
+    "biz-udminchom.ttc":["BIZ UD明朝（Windows）","Medium","BIZ UDMincho"],
+    "uddigikyokashon-r.ttc":["UDデジタル教科書体","Regular","UD Digi Kyokasho N-R"],
+    "uddigikyokashon-b.ttc":["UDデジタル教科書体","Bold","UD Digi Kyokasho N-B"],
+    "century.ttf":["Century（欧文のみ・漢字なし）","Regular"]
+  },
+  patterns:[
+    [/^NotoSansJP-(\w+)\.ttf$/i,"Noto Sans JP（ゴシック）"],
+    [/^NotoSerifJP-(\w+)\.ttf$/i,"Noto Serif JP（明朝）"],
+    [/^BIZUDGothic-(\w+)\.ttf$/i,"BIZ UDゴシック"],
+    [/^BIZUDMincho-(\w+)\.ttf$/i,"BIZ UD明朝"]
+  ],
+  weightOrder:["Thin","ExtraLight","Light","DemiLight","標準","Regular","Medium","SemiBold","DemiBold","Bold","ExtraBold","Black"],
+  describe(path){
+    const file=path.split("/").pop(), dir=path.includes("/")?path.slice(0,path.lastIndexOf("/")):"";
+    const w=this.windowsFiles[file.toLowerCase()];
+    if(w) return {path,group:w[0],label:w[1],prefer:w[2]||""};
+    for(const [re,group] of this.patterns){ const m=file.match(re); if(m) return {path,group,label:m[1],prefer:""}; }
+    const group = dir.startsWith("converted") ? "OTFから変換したフォント" : (dir ? `その他（fonts/${dir}）` : "その他");
+    return {path,group,label:file,prefer:""};
+  }
+};
 
 /* =========================================================================
    GLYPH RENDER HELPERS
@@ -1438,8 +1666,8 @@ class Editor{
     ctx.clearRect(0,0,w,h);
     this._drawGrid(w,h);
     if(!this.upm){ this._hud(); return; }
-    if(this.showGuide && this.origContours.length) this._drawOutline(this.origContours,"rgba(154,166,189,.26)",null,false);
-    this._drawOutline(this.contours,"rgba(231,236,245,.9)","rgba(55,214,195,.10)",true);
+    if(this.showGuide && this.origContours.length) this._drawOutline(this.origContours,"rgba(198,198,198,.26)",null,false);
+    this._drawOutline(this.contours,"rgba(241,241,241,.9)","rgba(0,150,250,.10)",true);
     if(this.tool==="transform") this._drawTransformBox();
     if(this.tool==="scissors") this._drawScissorsGuide();
     if(this.mode==="marquee"&&this.marquee) this._drawMarquee();
@@ -1448,7 +1676,7 @@ class Editor{
   }
   _drawGrid(w,h){
     const ctx=this.ctx;
-    ctx.fillStyle="#0d1017"; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle="#141414"; ctx.fillRect(0,0,w,h);
     if(!this.upm) return;
     const G=USER_SETTINGS.grid;
     let step=G.niceSteps[G.niceSteps.length-1];
@@ -1491,17 +1719,17 @@ class Editor{
           const rad=USER_SETTINGS.geom.pointDrawRadius+(sel?1.4:0);
           ctx.beginPath();
           if(p.on){ ctx.rect(sx-rad,sy-rad,rad*2,rad*2); } else { ctx.arc(sx,sy,rad,0,Math.PI*2); }
-          ctx.fillStyle=sel?"#37d6c3":(p.on?"#9aa6bd":"rgba(242,182,87,.9)");
+          ctx.fillStyle=sel?"#33aaff":(p.on?"#c6c6c6":"rgba(240,166,58,.9)");
           ctx.fill();
-          if(sel){ ctx.lineWidth=1.2; ctx.strokeStyle="#0d1017"; ctx.stroke(); }
+          if(sel){ ctx.lineWidth=1.2; ctx.strokeStyle="#141414"; ctx.stroke(); }
         });
       });
     }
   }
   _drawMarquee(){
     const ctx=this.ctx; const [x0,y0,x1,y1]=this.marquee;
-    ctx.save(); ctx.setLineDash([5,4]); ctx.lineWidth=1; ctx.strokeStyle="#37d6c3";
-    ctx.fillStyle="rgba(55,214,195,.08)";
+    ctx.save(); ctx.setLineDash([5,4]); ctx.lineWidth=1; ctx.strokeStyle="#33aaff";
+    ctx.fillStyle="rgba(0,150,250,.08)";
     ctx.fillRect(Math.min(x0,x1),Math.min(y0,y1),Math.abs(x1-x0),Math.abs(y1-y0));
     ctx.strokeRect(Math.min(x0,x1),Math.min(y0,y1),Math.abs(x1-x0),Math.abs(y1-y0));
     ctx.restore();
@@ -1520,10 +1748,10 @@ class Editor{
     const box=this._transformBox(); if(!box) return;
     const ctx=this.ctx;
     const [sx0,sy0]=this.toScreen(box.x0,box.y1); const [sx1,sy1]=this.toScreen(box.x1,box.y0);
-    ctx.save(); ctx.setLineDash([4,3]); ctx.lineWidth=1; ctx.strokeStyle="rgba(242,182,87,.8)";
+    ctx.save(); ctx.setLineDash([4,3]); ctx.lineWidth=1; ctx.strokeStyle="rgba(240,166,58,.8)";
     ctx.strokeRect(sx0,sy0,sx1-sx0,sy1-sy0); ctx.setLineDash([]);
     for(const h of this._handles(box)){ const [hx,hy]=this.toScreen(h.x,h.y);
-      ctx.beginPath(); ctx.rect(hx-4,hy-4,8,8); ctx.fillStyle="#f2b657"; ctx.fill(); ctx.strokeStyle="#0d1017"; ctx.lineWidth=1; ctx.stroke(); }
+      ctx.beginPath(); ctx.rect(hx-4,hy-4,8,8); ctx.fillStyle="#f0a63a"; ctx.fill(); ctx.strokeStyle="#141414"; ctx.lineWidth=1; ctx.stroke(); }
     ctx.restore();
   }
   _hud(){
@@ -1766,10 +1994,10 @@ class Editor{
   _drawScissorsGuide(){
     const ctx=this.ctx; if(!this._cutA) return;
     const [ax,ay]=this.toScreen(this._cutA.x,this._cutA.y);
-    if(this._cutCursor){ ctx.save(); ctx.setLineDash([5,4]); ctx.strokeStyle="#f2665a"; ctx.lineWidth=1.4;
+    if(this._cutCursor){ ctx.save(); ctx.setLineDash([5,4]); ctx.strokeStyle="#e5484d"; ctx.lineWidth=1.4;
       ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(this._cutCursor[0],this._cutCursor[1]); ctx.stroke(); ctx.restore(); }
-    if(this._cutSnap&&this._cutCursor){ ctx.beginPath(); ctx.arc(this._cutCursor[0],this._cutCursor[1],5,0,Math.PI*2); ctx.fillStyle="#f2b657"; ctx.fill(); ctx.strokeStyle="#0d1017"; ctx.lineWidth=1.5; ctx.stroke(); }
-    ctx.beginPath(); ctx.arc(ax,ay,5,0,Math.PI*2); ctx.fillStyle="#f2665a"; ctx.fill(); ctx.strokeStyle="#0d1017"; ctx.lineWidth=1.5; ctx.stroke();
+    if(this._cutSnap&&this._cutCursor){ ctx.beginPath(); ctx.arc(this._cutCursor[0],this._cutCursor[1],5,0,Math.PI*2); ctx.fillStyle="#f0a63a"; ctx.fill(); ctx.strokeStyle="#141414"; ctx.lineWidth=1.5; ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(ax,ay,5,0,Math.PI*2); ctx.fillStyle="#e5484d"; ctx.fill(); ctx.strokeStyle="#141414"; ctx.lineWidth=1.5; ctx.stroke();
   }
   toggleCurvePoint(){ const refs=this._selRefs(); if(!refs.length) return; this.app.historyBegin(); for(const r of refs) r.p.on=!r.p.on; this.app.markManual(); this.app.commitTarget(); this.app.historyEnd("curve"); this.draw(); }
   nudge(dx,dy){ const refs=this._selRefs(); if(!refs.length) return; this.app.historyBegin(); for(const r of refs){ r.p.x+=dx; r.p.y+=dy; } this.roundLive(); this.app.markManual(); this.app.commitTarget(); this.app.historyEnd("nudge"); this.draw(); }
@@ -1854,7 +2082,7 @@ class Editor{
   }
   _drawFreehand(){
     if(!this._fh||this._fh.length<2) return; const ctx=this.ctx;
-    ctx.save(); ctx.strokeStyle="#37d6c3"; ctx.lineWidth=1.6; ctx.setLineDash([]); ctx.beginPath();
+    ctx.save(); ctx.strokeStyle="#33aaff"; ctx.lineWidth=1.6; ctx.setLineDash([]); ctx.beginPath();
     ctx.moveTo(this._fh[0][0],this._fh[0][1]); for(let i=1;i<this._fh.length;i++) ctx.lineTo(this._fh[i][0],this._fh[i][1]);
     ctx.stroke(); ctx.restore();
   }
@@ -1914,6 +2142,11 @@ class App{
   _bind(){
     this.$("loadBtn").onclick=()=>this.$("fileInput").click();
     this.$("fileInput").onchange=(e)=>{ if(e.target.files[0]) this.loadFont(e.target.files[0]); };
+    this.$("presetSelect").onchange=(e)=>{ if(e.target.value) this.loadPreset(e.target.value); };
+    this.$("fontDirInput").onchange=(e)=>this.pickFontDir(e.target.files);
+    this.$("expRename").addEventListener("change",()=>this._syncRenameUI());
+    for(const id of ["expNewFamily","expNewFamilyJa"]) this.$(id).addEventListener("input",()=>this._evalExportWarnings());
+    this.initPresets();
     this._dnd();
     this.$("targetLoad").onclick=()=>this.openTarget();
     this.$("targetInput").addEventListener("keydown",e=>{ if(e.key==="Enter") this.openTarget(); });
@@ -2123,16 +2356,111 @@ class App{
 
   banner(id,type,msg){ const el=this.$(id); if(!msg){ el.innerHTML=""; return; } el.innerHTML=`<div class="banner ${type}" style="margin-top:10px">${msg}</div>`; }
 
-  async loadFont(file){
+  async loadFont(file,opts={}){
+    let buf;
+    try{ buf=await file.arrayBuffer(); }
+    catch(err){ this.banner("fontBanner","err",USER_SETTINGS.strings.parseFail); return; }
+    return this.loadFontBuffer(file.name,buf,opts);
+  }
+
+  /* ---- 収録フォント（fonts フォルダ）のプルダウン ---- */
+  initPresets(){
+    const m=window.FONT_MANIFEST;
+    this._renderPresets(m&&Array.isArray(m.files)?m.files:[]);
+  }
+  _renderPresets(paths){
+    const sel=this.$("presetSelect");
+    sel.innerHTML="";
+    const head=document.createElement("option"); head.value="";
+    head.textContent=paths.length?"収録フォントから選ぶ…":"収録フォントが見つかりません";
+    sel.appendChild(head);
+    const groups=new Map();
+    for(const p of paths){ const d=FONT_CATALOG.describe(p); if(!groups.has(d.group)) groups.set(d.group,[]); groups.get(d.group).push(d); }
+    const order=FONT_CATALOG.weightOrder, rank=l=>{ const i=order.indexOf(l); return i<0?999:i; };
+    for(const [g,items] of groups){
+      const og=document.createElement("optgroup"); og.label=g;
+      items.sort((a,b)=>rank(a.label)-rank(b.label)||a.label.localeCompare(b.label));
+      for(const d of items){ const o=document.createElement("option"); o.value=d.path; o.textContent=`${g.replace(/（.*?）$/,"")} ${d.label}`; og.appendChild(o); }
+      sel.appendChild(og);
+    }
+    this._presetPaths=paths;
+    const hint=this.$("presetHint");
+    if(!paths.length) hint.innerHTML=`fonts フォルダの一覧（manifest.js）が見つかりません。<a class="link" href="#" id="presetPickDir">fonts フォルダを選ぶ</a>`;
+    else hint.innerHTML=`fonts フォルダ内の ${paths.length} 個のフォントを表示しています。選ぶとそのまま編集用に読み込みます。`;
+    const a=this.$("presetPickDir"); if(a) a.onclick=(e)=>{ e.preventDefault(); this.$("fontDirInput").click(); };
+  }
+  pickFontDir(files){
+    const map=new Map();
+    for(const f of files||[]){
+      if(!/\.(ttf|ttc|otc)$/i.test(f.name)) continue;
+      const rel=(f.webkitRelativePath||f.name).split("/").slice(1).join("/")||f.name;
+      map.set(rel,f);
+    }
+    this._dirFiles=map;
+    this._renderPresets([...map.keys()].sort());
+    this.banner("fontBanner","ok",USER_SETTINGS.strings.presetDirPicked(map.size));
+  }
+  async loadPreset(path){
+    const d=FONT_CATALOG.describe(path);
+    const name=path.split("/").pop();
+    this.banner("fontBanner","ok",`読み込み中：${name}…`);
+    let buf=null;
     try{
-      const buf=await file.arrayBuffer();
+      if(this._dirFiles&&this._dirFiles.has(path)) buf=await this._dirFiles.get(path).arrayBuffer();
+      else {
+        const res=await fetch("fonts/"+path.split("/").map(encodeURIComponent).join("/"));
+        if(!res.ok) throw new Error(res.status);
+        buf=await res.arrayBuffer();
+      }
+    }catch(err){
+      this.$("fontBanner").innerHTML=`<div class="banner err" style="margin-top:10px">${USER_SETTINGS.strings.presetFetchFail(name)}</div>`
+        +`<button class="btn ghost" id="presetPickDir2" style="margin-top:8px">fonts フォルダを選ぶ</button>`;
+      this.$("presetPickDir2").onclick=()=>this.$("fontDirInput").click();
+      return;
+    }
+    return this.loadFontBuffer(name,buf,{prefer:d.prefer});
+  }
+
+  /* ---- TTC の書体選択 ---- */
+  _showFacePicker(name,buf,faces){
+    const box=this.$("facePick");
+    const label=f=>[f.ja&&f.ja!==f.en?`${f.ja}（${f.en}）`:f.en, f.enSub].filter(Boolean).join(" ");
+    box.innerHTML=`<p class="hint">${USER_SETTINGS.strings.ttcPick(faces.length)}</p>
+      <select class="preset-select" id="faceSelect">${faces.map(f=>`<option value="${f.index}">${label(f).replace(/</g,"&lt;")}</option>`).join("")}</select>
+      <button class="btn accent" id="faceOpen">この書体を開く</button>`;
+    box.style.display="";
+    this.$("faceOpen").onclick=()=>this.loadFontBuffer(name,buf,{faceIndex:parseInt(this.$("faceSelect").value,10)});
+  }
+  _pickPreferredFace(faces,prefer){
+    if(!prefer) return null;
+    const p=prefer.toLowerCase();
+    const hit=faces.find(f=>{ const n=(f.fam1||f.en).toLowerCase(); return (n===p||n.startsWith(p+" ")) && !/\bui\b/.test(n); });
+    return hit?hit.index:null;
+  }
+
+  async loadFontBuffer(fileName,buf,opts={}){
+    let name=fileName;
+    try{
+      if(TTFFont.isCollection(buf)){
+        const faces=TTFFont.listCollectionFaces(buf);
+        let idx=opts.faceIndex;
+        if(idx==null) idx=this._pickPreferredFace(faces,opts.prefer);
+        if(idx==null && faces.length===1) idx=0;
+        if(idx==null){ this._showFacePicker(fileName,buf,faces); this.banner("fontBanner",null); return; }
+        const face=faces.find(f=>f.index===idx)||faces[0];
+        buf=TTFFont.extractCollectionFace(buf,face.index);
+        const faceTag=((face.fam1||face.en)+" "+(face.enSub||"")).trim().replace(/[^A-Za-z0-9-]+/g,"_");
+        name=fileName.replace(/\.[^.]+$/,"")+"-"+faceTag+".ttf";
+      }
+      this.$("facePick").style.display="none";
       this.font=new TTFFont(buf);
-      this.fontName=file.name;
+      this.fontName=name;
       this.recipes=new Map(); this.history.reset(); this.worklist=[]; this.gaijiMap=new Map();
       this.exportInfo=null; this.exportOpts=null;
-      this.$("fileState").textContent=file.name;
-      let msg=`<div class="banner ok" style="margin-top:10px">${USER_SETTINGS.strings.fontOk(file.name,this.font.numGlyphs)}</div>`;
+      this.$("fileState").textContent=name;
+      let msg=`<div class="banner ok" style="margin-top:10px">${USER_SETTINGS.strings.fontOk(name,this.font.numGlyphs)}</div>`;
       if(this.font.isVariable) msg+=`<div class="banner warn" style="margin-top:8px">${USER_SETTINGS.strings.variableWarn}</div>`;
+      if(this.font.hasEmbeddedBitmaps()) msg+=`<div class="banner warn" style="margin-top:8px">${USER_SETTINGS.strings.bitmapWarn}</div>`;
       this.$("fontBanner").innerHTML=msg;
       this.$("exportBtn").disabled=false;
       this.$("exportGaijiBtn").disabled=false;
@@ -2202,13 +2530,13 @@ class App{
   drawGlyphMini(cv, contours){
     const ctx=cv.getContext("2d"); const dpr=window.devicePixelRatio||1;
     cv.width=52*dpr; cv.height=52*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
-    ctx.clearRect(0,0,52,52); ctx.fillStyle="#0d1017"; ctx.fillRect(0,0,52,52);
+    ctx.clearRect(0,0,52,52); ctx.fillStyle="#141414"; ctx.fillRect(0,0,52,52);
     const upm=this.font.unitsPerEm; const m=0.12; const s=52*(1-m*2)/upm;
     const tx=(52-upm*s)/2, ty=52-(52-upm*s)/2; const toS=(x,y)=>[tx+x*s,ty-y*s];
     ctx.beginPath();
     for(const c of contours){ const scr=c.map(p=>{const [sx,sy]=toS(p.x,p.y);return {x:sx,y:sy,on:p.on};}); GlyphRender.contourPath(ctx,scr); ctx.closePath(); }
-    ctx.fillStyle="rgba(55,214,195,.22)"; ctx.fill("nonzero");
-    ctx.lineWidth=1; ctx.strokeStyle="rgba(231,236,245,.75)"; ctx.stroke();
+    ctx.fillStyle="rgba(0,150,250,.22)"; ctx.fill("nonzero");
+    ctx.lineWidth=1; ctx.strokeStyle="rgba(241,241,241,.75)"; ctx.stroke();
   }
   applyCandidateReplace(gid, recipe){
     if(this.targetGid<0) return;
@@ -2276,7 +2604,7 @@ class App{
     const r=cv.getBoundingClientRect(); const dpr=window.devicePixelRatio||1;
     cv.width=r.width*dpr; cv.height=r.height*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.clearRect(0,0,r.width,r.height);
-    ctx.fillStyle="#0d1017"; ctx.fillRect(0,0,r.width,r.height);
+    ctx.fillStyle="#141414"; ctx.fillRect(0,0,r.width,r.height);
     const upm=this.font.unitsPerEm; const m=0.14;
     const s=Math.min(r.width,r.height)*(1-m*2)/upm;
     const tx=(r.width-upm*s)/2, ty=r.height-(r.height-upm*s)/2;
@@ -2287,8 +2615,8 @@ class App{
       const scr=c.map(p=>{ const [sx,sy]=toS(p.x,p.y); return {x:sx,y:sy,on:p.on}; });
       GlyphRender.contourPath(ctx,scr); ctx.closePath();
       const sel=this.donorSel.has(ci);
-      ctx.fillStyle=sel?"rgba(242,182,87,.28)":"rgba(154,166,189,.14)"; ctx.fill("nonzero");
-      ctx.lineWidth=1.3; ctx.strokeStyle=sel?"#f2b657":"rgba(231,236,245,.6)"; ctx.stroke();
+      ctx.fillStyle=sel?"rgba(240,166,58,.28)":"rgba(198,198,198,.14)"; ctx.fill("nonzero");
+      ctx.lineWidth=1.3; ctx.strokeStyle=sel?"#f0a63a":"rgba(241,241,241,.6)"; ctx.stroke();
     });
   }
   renderDonorContours(){
@@ -2423,6 +2751,13 @@ class App{
     this.$("expRecalcUR").disabled = !info.hasOS2;
     const hasOS2=info.hasOS2;
     this.$("expWinAsc").disabled=!hasOS2; this.$("expWinDesc").disabled=!hasOS2;
+    const rn=info.rename||{on:true, en:this._suggestEnName(info), ja:this._suggestJaName(info)};
+    this.$("expRename").checked=!!rn.on;
+    this.$("expNewFamily").value=rn.en||""; this.$("expNewFamilyJa").value=rn.ja||"";
+    const hasBmp=this.font.hasEmbeddedBitmaps();
+    this.$("expDropBmpRow").style.display=hasBmp?"":"none";
+    this.$("expDropBmp").checked=hasBmp && (info.dropBmp!=null?!!info.dropBmp:true);
+    this._syncRenameUI(true);
     this.$("expWithJson").checked=this.exportOpts?this.exportOpts.withJson:true;
     this.$("expWithTte").checked=this.exportOpts?this.exportOpts.withTte:false;
     this.$("expWithChars").checked=this.exportOpts?!!this.exportOpts.withChars:false;
@@ -2433,6 +2768,29 @@ class App{
     this.banner("gaijiBanner",null); this.banner("charsBanner",null);
     this._evalExportWarnings();
     this.$("exportOverlay").classList.add("show");
+  }
+  /** 元が Regular 以外（Bold 等）なら太さ名を名前に残す（全て Regular 登録になるため、太さ違いの名前の衝突を防ぐ） */
+  _weightSuffix(info){
+    const sub=(info.subEn||"").trim(), fam=(info.familyEn||"");
+    return (sub && !/^(regular|normal|標準)$/i.test(sub) && !fam.toLowerCase().includes(sub.toLowerCase())) ? " "+sub : "";
+  }
+  _suggestEnName(info){
+    const base=((info.familyEn||info.family||"")+this._weightSuffix(info)).replace(/[^A-Za-z0-9 \-]/g,"").replace(/\s+/g," ").trim();
+    return (base?base+" ":"")+"Kyujitai";
+  }
+  _suggestJaName(info){ return info.familyJa?(info.familyJa+this._weightSuffix(info)).replace(/\s+/g," ").trim()+" 旧字":""; }
+  _validEnName(v){ return /^[A-Za-z0-9][A-Za-z0-9 \-]*$/.test((v||"").trim()); }
+  /** 名前書き換えのON/OFFに合わせて入力欄と Regular 登録を連動させる */
+  _syncRenameUI(fromOpen){
+    const on=this.$("expRename").checked, info=this._expInfo||{};
+    this.$("expNewFamily").disabled=!on; this.$("expNewFamilyJa").disabled=!on;
+    const styleOK=!info.isBold && !info.isItalic;
+    if(info.hasOS2){
+      this.$("expSetRegular").disabled=!(styleOK||on);
+      if(on) this.$("expSetRegular").checked=true;
+      else if(!styleOK && !fromOpen) this.$("expSetRegular").checked=false;
+    }
+    this._evalExportWarnings();
   }
   _evalExportWarnings(){
     const info=this._expInfo; if(!info) return;
@@ -2452,9 +2810,13 @@ class App{
     const willRegular=this.$("expSetRegular").checked;
     const regBad = info.hasOS2 && !info.isBold && !info.isItalic && !info.isRegularBit && !willRegular;
     this.$("expRegWarn").classList.toggle("on", regBad);
-    const subBad=(info.subfamily||"").trim().toLowerCase()!=="regular";
+    const renameOn=this.$("expRename").checked;
+    const nameBad=renameOn && !this._validEnName(this.$("expNewFamily").value);
+    this.$("expNewFamily").classList.toggle("bad",nameBad);
+    this.$("expNameWarn").classList.toggle("on",nameBad);
+    const subBad=!renameOn && (info.subfamily||"").trim().toLowerCase()!=="regular";
     this.$("expSubWarn").classList.toggle("on",subBad);
-    this.$("expSubfamily").style.color=subBad?"#f2938a":"";
+    this.$("expSubfamily").style.color=subBad?"var(--danger)":"";
     const upm=info.upm||1, numv=id=>parseInt(this.$(id).value,10);
     const em=v=>isNaN(v)?"—":(v/upm).toFixed(2)+"em";
     const winTot=numv("expWinAsc")+numv("expWinDesc");
@@ -2513,7 +2875,10 @@ class App{
       this.$("expRecalcUR").checked=true;
     }
     if(info.hasCodePage){ this.$("expCp932").checked=true; this.$("expCp936").checked=false; this.$("expCp949").checked=false; this.$("expCp950").checked=false; }
-    this._evalExportWarnings();
+    this.$("expRename").checked=true;
+    if(!this._validEnName(this.$("expNewFamily").value)) this.$("expNewFamily").value=this._suggestEnName(info);
+    if(this.font.hasEmbeddedBitmaps()) this.$("expDropBmp").checked=true;
+    this._syncRenameUI();
     this._showMetricDiff("推奨設定を適用しました");
   }
   _metricFields(){ return [
@@ -2573,6 +2938,8 @@ class App{
       info.fsSelection=fs>>>0; info.useTypoMetrics=this.$("expUseTypo").checked;
     }
     info.recalcUR=this.$("expRecalcUR").checked;
+    info.rename={on:this.$("expRename").checked, en:this.$("expNewFamily").value.trim().replace(/\s+/g," "), ja:this.$("expNewFamilyJa").value.trim()};
+    info.dropBmp=this.$("expDropBmp").checked;
     if(info.hasCodePage){
       let cp=info.codePage1||0;
       const setBit=(b,on)=>{ if(on) cp|=(1<<b); else cp&=~(1<<b); };
@@ -2583,8 +2950,11 @@ class App{
     return info;
   }
   runExport(){
+    if(this.$("expRename").checked && !this._validEnName(this.$("expNewFamily").value)){ this._evalExportWarnings(); this.$("expNewFamily").focus(); return; }
     const info=this._gatherExportInfo();
     this.exportInfo=info;
+    this.font.renameTo = info.rename.on ? {en:info.rename.en, ja:info.rename.ja} : null;
+    this.font.dropBitmaps = !!info.dropBmp && this.font.hasEmbeddedBitmaps();
     const withJson=this.$("expWithJson").checked, withTte=this.$("expWithTte").checked, withChars=this.$("expWithChars").checked;
     this.exportOpts={withJson,withTte,withChars};
     this.font.infoOverrides = info.hasOS2 ? {
