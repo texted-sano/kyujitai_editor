@@ -327,6 +327,8 @@ i.dot.todo{background:var(--ink-faint)}
 .exp-opt{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--ink);margin:8px 0;cursor:pointer}
 .exp-opt input{accent-color:var(--edit);width:16px;height:16px}
 .exp-batch{display:flex;flex-wrap:wrap;gap:4px 14px}
+.exp-btnrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.exp-btnrow .btn{width:auto;padding:8px 12px}
 .exp-batch .exp-opt{margin:4px 0}
 .exp-batch .empty{font-size:12px;color:var(--ink-dim)}
 .exp-foot{display:flex;gap:8px;padding:12px 22px 16px;border-top:1px solid var(--line);flex:none}
@@ -932,6 +934,19 @@ a.link:hover{text-decoration:underline}
           <p class="exp-note" id="expPairNote">ON：Regular と Bold を同じフォント名で書き出し、Bold 側に太字の目印を付けます。2つを一緒にインストールすると、Word / PowerPoint の B ボタンで本物の Bold に切り替わります。<br>OFF：Bold も含め、太さごとに別のフォント名（例：「… Bold」）の Regular として書き出します（フォント一覧で太さを直接選ぶ方式）。</p>
         </div>
         <p class="exp-note">手作業で点を動かした字・部品を組み合わせた字は、太さが違うと自動再現できないため<b>元の字形のまま</b>書き出し、結果に「要確認」として表示します。その太さを開いて設定JSONを読み込めば続きを編集できます。</p>
+      </div>
+      <div class="exp-sec">
+        <h3>検証用サンプルを書き出す（Word / PowerPoint / PDF）</h3>
+        <p class="exp-note" style="margin-top:0">元のフォントと、<b>上の設定で書き出すフォント</b>の両方を埋め込んだ確認用ファイルを作ります。文章のうち編集した字だけを書き出し後のフォント（赤）、残りを元のフォントにして同じ行に並べるので、他のフォントと混ぜたときの<b>高さ・位置のずれ</b>を確認できます。</p>
+        <div class="exp-row"><label>サンプルの文章</label><input type="text" id="smpText" value="石川啄木" maxlength="40" autocomplete="off"></div>
+        <div class="exp-btnrow">
+          <button class="btn ghost" data-smp="docx">Word（.docx）</button>
+          <button class="btn ghost" data-smp="pptx">PowerPoint（.pptx）</button>
+          <button class="btn ghost" data-smp="pdf">PDF</button>
+          <button class="btn donor" data-smp="all">3つまとめて</button>
+        </div>
+        <div id="smpBanner"></div>
+        <p class="exp-note">PDF には、ベースライン（灰色の線）と字ごとの全角枠（青＝元のフォント、赤＝書き出し後）、両フォントの行の高さの数値も載せます。Word / PowerPoint は、同じ名前のフォントがPCにインストールされているとそちらが優先されるため、埋め込みの確認はフォントを入れていないPCで開いてください。</p>
       </div>
       <div class="exp-sec">
         <h3>同時出力（TTFと一緒に）</h3>
@@ -1600,6 +1615,332 @@ const FONT_CATALOG = {
     for(const [re,group] of this.patterns){ const m=file.match(re); if(m) return {path,group,label:m[1],prefer:"",license:"ofl"}; }
     const group = dir.startsWith("converted") ? "OTFから変換したフォント" : (dir ? `その他（fonts/${dir}）` : "その他");
     return {path,group,label:file,prefer:"",license:"unknown"};
+  }
+};
+
+/* =========================================================================
+   検証用サンプル（Word / PowerPoint / PDF）の書き出し
+   - 元のフォントと書き出し後のフォントを埋め込み、同じ行に混ぜて並べる
+   - 外部ライブラリなし（ZIP・docx・pptx・PDF をここで組み立てる）
+========================================================================= */
+const SampleKit = {
+  /* ---- sfnt の簡易読み取り ---- */
+  tables(u8){
+    const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength), n=dv.getUint16(4), t={};
+    for(let i=0;i<n;i++){ const p=12+i*16; const tag=String.fromCharCode(u8[p],u8[p+1],u8[p+2],u8[p+3]); t[tag]={off:dv.getUint32(p+8),len:dv.getUint32(p+12)}; }
+    return t;
+  },
+  /** フォントの数値（行の高さの計算・EOT ヘッダー・PDF に使う） */
+  metrics(u8){
+    const t=this.tables(u8), dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
+    const m={};
+    const h=t["head"].off; m.upm=dv.getUint16(h+18); m.bbox=[dv.getInt16(h+36),dv.getInt16(h+38),dv.getInt16(h+40),dv.getInt16(h+42)]; m.macStyle=dv.getUint16(h+44);
+    const hh=t["hhea"].off; m.hheaAsc=dv.getInt16(hh+4); m.hheaDesc=dv.getInt16(hh+6); m.hheaGap=dv.getInt16(hh+8); m.numHMetrics=dv.getUint16(hh+34);
+    m.hmtxOff=t["hmtx"].off;
+    m.numGlyphs=dv.getUint16(t["maxp"].off+4);
+    const o=t["OS/2"]?t["OS/2"].off:null;
+    if(o!=null){
+      m.weight=dv.getUint16(o+4); m.fsType=dv.getUint16(o+8); m.panose=u8.slice(o+32,o+42);
+      m.ur=[dv.getUint32(o+42),dv.getUint32(o+46),dv.getUint32(o+50),dv.getUint32(o+54)];
+      m.fsSel=dv.getUint16(o+62); m.typoAsc=dv.getInt16(o+68); m.typoDesc=dv.getInt16(o+70); m.typoGap=dv.getInt16(o+72);
+      m.winAsc=dv.getUint16(o+74); m.winDesc=dv.getUint16(o+76);
+      m.cp=t["OS/2"].len>=86?[dv.getUint32(o+78),dv.getUint32(o+82)]:[0,0];
+    } else { m.weight=400; m.fsType=0; m.panose=new Uint8Array(10); m.ur=[0,0,0,0]; m.fsSel=0; m.typoAsc=m.hheaAsc; m.typoDesc=m.hheaDesc; m.typoGap=0; m.winAsc=m.hheaAsc; m.winDesc=-m.hheaDesc; m.cp=[0,0]; }
+    m.checkSumAdj=dv.getUint32(h+8);
+    m.advance=(gid)=>{ const i=Math.min(gid,m.numHMetrics-1); return dv.getUint16(m.hmtxOff+i*4); };
+    return m;
+  },
+  /** PDF 用：使う字形だけを残した TrueType（字形番号はそのまま） */
+  subset(u8,gids){
+    const t=this.tables(u8), dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
+    const longLoca=dv.getInt16(t["head"].off+50)===1, ng=dv.getUint16(t["maxp"].off+4);
+    const lo=(g)=>longLoca?dv.getUint32(t["loca"].off+g*4):dv.getUint16(t["loca"].off+g*2)*2;
+    const gOff=t["glyf"].off;
+    const keep=new Set([0,...gids]); const stack=[...keep];
+    while(stack.length){ // 複合字形の部品も残す
+      const g=stack.pop(); if(g>=ng) continue; const s=lo(g), e=lo(g+1); if(e-s<10) continue;
+      if(dv.getInt16(gOff+s)>=0) continue;
+      let p=gOff+s+10, flags;
+      do{ flags=dv.getUint16(p); const c=dv.getUint16(p+2); p+=4+((flags&1)?4:2)+((flags&8)?2:(flags&0x40)?4:(flags&0x80)?8:0);
+        if(!keep.has(c)){ keep.add(c); stack.push(c); } }while(flags&0x20);
+    }
+    const parts=[]; let len=0; const loca=new Uint8Array((ng+1)*4), ldv=new DataView(loca.buffer);
+    for(let g=0;g<ng;g++){
+      ldv.setUint32(g*4,len);
+      if(keep.has(g)){ const s=lo(g), e=lo(g+1); if(e>s){ const b=u8.slice(gOff+s,gOff+e); parts.push(b); len+=b.length; if(len%2){ parts.push(new Uint8Array(1)); len++; } } }
+    }
+    ldv.setUint32(ng*4,len);
+    const glyf=new Uint8Array(len); let p=0; for(const b of parts){ glyf.set(b,p); p+=b.length; }
+    const out={};
+    for(const tag of ["head","hhea","hmtx","maxp","name","OS/2","post","cvt ","fpgm","prep"]){ if(t[tag]) out[tag]=u8.slice(t[tag].off,t[tag].off+t[tag].len); }
+    const hv=new DataView(out["head"].buffer); hv.setInt16(50,1); hv.setUint32(8,0);
+    out["glyf"]=glyf; out["loca"]=loca;
+    return TTFFont.buildSfnt(0x00010000,out);
+  },
+
+  /* ---- ZIP（docx / pptx 用） ---- */
+  _crcT:null,
+  crc32(u8){
+    if(!this._crcT){ this._crcT=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); this._crcT[n]=c>>>0; } }
+    let c=0xFFFFFFFF; for(let i=0;i<u8.length;i++) c=this._crcT[(c^u8[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0;
+  },
+  async _deflateRaw(u8){
+    if(typeof CompressionStream==="undefined") return null;
+    try{ const s=new Blob([u8]).stream().pipeThrough(new CompressionStream("deflate-raw")); return new Uint8Array(await new Response(s).arrayBuffer()); }catch(e){ return null; }
+  },
+  async zip(files){
+    const enc=new TextEncoder(), chunks=[], central=[]; let off=0;
+    for(const f of files){
+      const data=typeof f.data==="string"?enc.encode(f.data):f.data;
+      const name=enc.encode(f.name), crc=this.crc32(data);
+      const def=await this._deflateRaw(data); const useDef=def && def.length<data.length;
+      const body=useDef?def:data, method=useDef?8:0;
+      const lh=new Uint8Array(30), l=new DataView(lh.buffer);
+      l.setUint32(0,0x04034b50,true); l.setUint16(4,20,true); l.setUint16(6,0x0800,true); l.setUint16(8,method,true);
+      l.setUint16(10,0,true); l.setUint16(12,0x21,true); l.setUint32(14,crc,true); l.setUint32(18,body.length,true); l.setUint32(22,data.length,true);
+      l.setUint16(26,name.length,true); l.setUint16(28,0,true);
+      chunks.push(lh,name,body);
+      const ch=new Uint8Array(46), c=new DataView(ch.buffer);
+      c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint16(10,method,true);
+      c.setUint16(12,0,true); c.setUint16(14,0x21,true); c.setUint32(16,crc,true); c.setUint32(20,body.length,true); c.setUint32(24,data.length,true);
+      c.setUint16(28,name.length,true); c.setUint32(42,off,true);
+      central.push(ch,name);
+      off+=30+name.length+body.length;
+    }
+    let cl=0; for(const b of central) cl+=b.length;
+    const end=new Uint8Array(22), e=new DataView(end.buffer);
+    e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,cl,true); e.setUint32(16,off,true);
+    return new Blob([...chunks,...central,end]);
+  },
+  xml(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); },
+  guid(){ const b=crypto.getRandomValues(new Uint8Array(16)); const h=[...b].map(x=>x.toString(16).padStart(2,"0")).join("").toUpperCase(); return `{${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}}`; },
+  /** Word の埋め込みフォント（.odttf）：先頭32バイトをフォントキー（GUID）で XOR */
+  obfuscate(u8,guid){
+    const hex=guid.replace(/[{}-]/g,""); const key=[]; for(let i=0;i<16;i++) key.push(parseInt(hex.substr(i*2,2),16)); key.reverse();
+    const out=u8.slice(); for(let i=0;i<32;i++) out[i]^=key[i%16]; return out;
+  },
+  /** PowerPoint の埋め込みフォント（.fntdata）：EOT（非圧縮）で包む */
+  eot(u8,names){
+    const m=this.metrics(u8);
+    const str=s=>{ const b=new Uint8Array(s.length*2); for(let i=0;i<s.length;i++){ b[i*2]=s.charCodeAt(i)&255; b[i*2+1]=s.charCodeAt(i)>>8; } return b; };
+    const fam=str(names.family), sty=str(names.style), ver=str(names.version||"Version 1.0"), full=str(names.full);
+    const hlen=120+fam.length+sty.length+ver.length+full.length;
+    const total=hlen+u8.length;
+    const h=new Uint8Array(hlen), d=new DataView(h.buffer); let p=0;
+    const u32=v=>{ d.setUint32(p,v>>>0,true); p+=4; }, u16=v=>{ d.setUint16(p,v,true); p+=2; };
+    u32(total); u32(u8.length); u32(0x00020002); u32(0);
+    h.set(m.panose,p); p+=10; h[p++]=0x80; h[p++]=(m.fsSel&1)?1:0;
+    u32(m.weight); u16(m.fsType); u16(0x504C);
+    for(const v of m.ur) u32(v); u32(m.cp[0]); u32(m.cp[1]); u32(m.checkSumAdj); u32(0); u32(0); u32(0); u32(0);
+    for(const s of [fam,sty,ver,full]){ u16(0); u16(s.length); h.set(s,p); p+=s.length; }
+    u16(0); u16(0);                 // RootString（なし）
+    u32(0x50475342); u32(932);      // RootStringCheckSum / EUDCCodePage
+    u16(0); u16(0);                 // Signature（なし）
+    u32(0); u32(0);                 // EUDCFlags / EUDCFontSize
+    const out=new Uint8Array(total); out.set(h,0); out.set(u8,hlen);
+    return out;
+  },
+
+  /* ---- 行の組み立て（共通） ----
+     fonts: {base:{name,alt,reg,bold}, edit:{...}} ／ lines: [[{t,f:"base"|"edit",b,red}],...] */
+  lines(fonts,text,editedSet){
+    const L=[];
+    const label=k=>fonts[k].label;
+    L.push([{t:label("base")+"　"+text,f:"base"}]);
+    L.push([{t:label("base")+"　"+text,f:"base",b:1}]);
+    L.push([]);
+    L.push([{t:label("edit")+"　"+text,f:"edit",red:1}]);
+    L.push([{t:label("edit")+"　"+text,f:"edit",red:1,b:1}]);
+    L.push([]);
+    for(const b of [0,1]){
+      const runs=[];
+      const add=(t,f,red)=>{ const last=runs[runs.length-1]; if(last&&last.f===f&&!!last.red===!!red) last.t+=t; else runs.push({t,f,red:red?1:0,b}); };
+      for(const ch of [...text]){ if(editedSet.has(ch)) add(ch,"edit",1); else add(ch,"base",0); }
+      const ed=[...new Set([...text].filter(c=>editedSet.has(c)))];
+      if(ed.length){ add("　","base",0); for(const c of ed){ add(c,"base",0); add(c,"edit",1); } }
+      L.push(runs);
+    }
+    return L;
+  },
+
+  /* ---- Word（.docx） ---- */
+  async docx(fonts,lines){
+    const X=this.xml.bind(this);
+    const rels=[], fontFiles=[]; let n=0;
+    const fontXml=Object.values(fonts).map(f=>{
+      let emb="";
+      for(const [kind,data] of [["Regular",f.reg],["Bold",f.bold]]){
+        if(!data) continue;
+        n++; const g=this.guid(); rels.push(`<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/font" Target="fonts/font${n}.odttf"/>`);
+        fontFiles.push({name:`word/fonts/font${n}.odttf`,data:this.obfuscate(data,g)});
+        emb+=`<w:embed${kind} r:id="rId${n}" w:fontKey="${g}"/>`;
+      }
+      return `<w:font w:name="${X(f.name)}">${f.alt&&f.alt!==f.name?`<w:altName w:val="${X(f.alt)}"/>`:""}<w:charset w:val="80"/><w:family w:val="modern"/><w:pitch w:val="variable"/>${emb}</w:font>`;
+    }).join("");
+    const run=r=>{ const f=fonts[r.f];
+      return `<w:r><w:rPr><w:rFonts w:ascii="${X(f.name)}" w:eastAsia="${X(f.name)}" w:hAnsi="${X(f.name)}" w:hint="eastAsia"/>${r.b?"<w:b/><w:bCs/>":""}${r.red?'<w:color w:val="EE0000"/>':""}<w:sz w:val="56"/><w:szCs w:val="56"/></w:rPr><w:t xml:space="preserve">${X(r.t)}</w:t></w:r>`; };
+    const body=lines.map(rs=>`<w:p><w:pPr><w:rPr><w:rFonts w:ascii="${X(fonts.base.name)}" w:eastAsia="${X(fonts.base.name)}" w:hAnsi="${X(fonts.base.name)}"/><w:sz w:val="56"/></w:rPr></w:pPr>${rs.map(run).join("")}</w:p>`).join("");
+    const W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+    const files=[
+      {name:"[Content_Types].xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="odttf" ContentType="application/vnd.openxmlformats-officedocument.obfuscatedFont"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/></Types>`},
+      {name:"_rels/.rels",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`},
+      {name:"word/_rels/document.xml.rels",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable" Target="fontTable.xml"/></Relationships>`},
+      {name:"word/document.xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1985" w:right="1701" w:bottom="1701" w:left="1701" w:header="851" w:footer="992" w:gutter="0"/><w:cols w:space="425"/><w:docGrid w:type="lines" w:linePitch="360"/></w:sectPr></w:body></w:document>`},
+      {name:"word/styles.xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:asciiTheme="minorHAnsi" w:eastAsiaTheme="minorEastAsia" w:hAnsiTheme="minorHAnsi" w:cstheme="minorBidi"/><w:kern w:val="2"/><w:sz w:val="21"/><w:szCs w:val="22"/><w:lang w:val="en-US" w:eastAsia="ja-JP" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="a"><w:name w:val="Normal"/><w:qFormat/><w:pPr><w:widowControl w:val="0"/><w:jc w:val="both"/></w:pPr></w:style></w:styles>`},
+      {name:"word/settings.xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings ${W}><w:embedTrueTypeFonts/><w:defaultTabStop w:val="840"/><w:displayHorizontalDrawingGridEvery w:val="0"/><w:displayVerticalDrawingGridEvery w:val="2"/><w:characterSpacingControl w:val="compressPunctuation"/><w:compat><w:spaceForUL/><w:balanceSingleByteDoubleByteWidth/><w:doNotLeaveBackslashAlone/><w:ulTrailSpace/><w:doNotExpandShiftReturn/><w:adjustLineHeightInTable/><w:useFELayout/><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`},
+      {name:"word/fontTable.xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:fonts ${W}>${fontXml}</w:fonts>`},
+      {name:"word/_rels/fontTable.xml.rels",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join("")}</Relationships>`},
+      ...fontFiles
+    ];
+    return this.zip(files);
+  },
+
+  /* ---- PowerPoint（.pptx） ---- */
+  async pptx(fonts,lines){
+    const X=this.xml.bind(this);
+    const NS='xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+    const presRels=[], fontFiles=[], embList=[]; let rid=10, fn=0;
+    for(const f of Object.values(fonts)){
+      let e=`<p:embeddedFont><p:font typeface="${X(f.name)}" pitchFamily="50" charset="-128"/>`;
+      for(const [kind,data] of [["regular",f.reg],["bold",f.bold]]){
+        if(!data) continue;
+        rid++; fn++;
+        presRels.push(`<Relationship Id="rId${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/font" Target="fonts/font${fn}.fntdata"/>`);
+        fontFiles.push({name:`ppt/fonts/font${fn}.fntdata`,data:this.eot(data,{family:f.name,style:kind==="bold"?"Bold":"Regular",full:kind==="bold"?f.name+" Bold":f.name,version:"Version 1.0"})});
+        e+=`<p:${kind} r:id="rId${rid}"/>`;
+      }
+      embList.push(e+`</p:embeddedFont>`);
+    }
+    const rPr=r=>{ const f=fonts[r.f]; return `<a:rPr lang="ja-JP" altLang="en-US" sz="3600"${r.b?' b="1"':' b="0"'} dirty="0">${r.red?'<a:solidFill><a:srgbClr val="EE0000"/></a:solidFill>':'<a:solidFill><a:srgbClr val="000000"/></a:solidFill>'}<a:latin typeface="${X(f.name)}" pitchFamily="50" charset="-128"/><a:ea typeface="${X(f.name)}" pitchFamily="50" charset="-128"/></a:rPr>`; };
+    const paras=lines.map(rs=>`<a:p>${rs.length?rs.map(r=>`<a:r>${rPr(r)}<a:t>${X(r.t)}</a:t></a:r>`).join(""):""}<a:endParaRPr lang="ja-JP" altLang="en-US" sz="3600" dirty="0"><a:latin typeface="${X(fonts.base.name)}" pitchFamily="50" charset="-128"/><a:ea typeface="${X(fonts.base.name)}" pitchFamily="50" charset="-128"/></a:endParaRPr></a:p>`).join("");
+    const grp='<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
+    const slide=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld ${NS}><p:cSld><p:spTree>${grp}<p:sp><p:nvSpPr><p:cNvPr id="2" name="サンプル"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="457200" y="228600"/><a:ext cx="11277600" cy="6400800"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" rtlCol="0"><a:noAutofit/></a:bodyPr><a:lstStyle/>${paras}</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
+    const theme=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Office"><a:themeElements><a:clrScheme name="Office"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="0E2841"/></a:dk2><a:lt2><a:srgbClr val="E8E8E8"/></a:lt2><a:accent1><a:srgbClr val="156082"/></a:accent1><a:accent2><a:srgbClr val="E97132"/></a:accent2><a:accent3><a:srgbClr val="196B24"/></a:accent3><a:accent4><a:srgbClr val="0F9ED5"/></a:accent4><a:accent5><a:srgbClr val="A02B93"/></a:accent5><a:accent6><a:srgbClr val="4EA72E"/></a:accent6><a:hlink><a:srgbClr val="467886"/></a:hlink><a:folHlink><a:srgbClr val="96607D"/></a:folHlink></a:clrScheme><a:fontScheme name="Office"><a:majorFont><a:latin typeface="Aptos Display"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Aptos"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Office"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="25400"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
+    const master=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster ${NS}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>${grp}</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr><a:defRPr sz="4400"/></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr><a:defRPr sz="2800"/></a:lvl1pPr></p:bodyStyle><p:otherStyle><a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>`;
+    const layout=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout ${NS} type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>${grp}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
+    const R=(id,type,target)=>`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"/>`;
+    const rels=b=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${b}</Relationships>`;
+    const pres=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation ${NS} embedTrueTypeFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/><p:embeddedFontLst>${embList.join("")}</p:embeddedFontLst><p:defaultTextStyle><a:lvl1pPr><a:defRPr lang="ja-JP"/></a:lvl1pPr></p:defaultTextStyle></p:presentation>`;
+    const files=[
+      {name:"[Content_Types].xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="fntdata" ContentType="application/x-fontdata"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/></Types>`},
+      {name:"_rels/.rels",data:rels(R("rId1","officeDocument","ppt/presentation.xml"))},
+      {name:"ppt/presentation.xml",data:pres},
+      {name:"ppt/_rels/presentation.xml.rels",data:rels(R("rId1","slideMaster","slideMasters/slideMaster1.xml")+R("rId2","slide","slides/slide1.xml")+R("rId3","theme","theme/theme1.xml")+presRels.join(""))},
+      {name:"ppt/slideMasters/slideMaster1.xml",data:master},
+      {name:"ppt/slideMasters/_rels/slideMaster1.xml.rels",data:rels(R("rId1","slideLayout","../slideLayouts/slideLayout1.xml")+R("rId2","theme","../theme/theme1.xml"))},
+      {name:"ppt/slideLayouts/slideLayout1.xml",data:layout},
+      {name:"ppt/slideLayouts/_rels/slideLayout1.xml.rels",data:rels(R("rId1","slideMaster","../slideMasters/slideMaster1.xml"))},
+      {name:"ppt/slides/slide1.xml",data:slide},
+      {name:"ppt/slides/_rels/slide1.xml.rels",data:rels(R("rId1","slideLayout","../slideLayouts/slideLayout1.xml"))},
+      {name:"ppt/theme/theme1.xml",data:theme},
+      ...fontFiles
+    ];
+    return this.zip(files);
+  },
+
+  /* ---- PDF ----
+     行の高さは Word（Windows）と同じく usWin の上下で計算し、混在行は大きい方に合わせる。
+     ベースライン（灰）と、字ごとの全角枠（Typo の上下。青＝元／赤＝書き出し後）を重ねて描く */
+  async pdf(fonts,lines,opt={}){
+    const enc=new TextEncoder();
+    const S=28, W=595.28, H=841.89, ML=56, MT=64;
+    // フォント実体（太字がなければ通常体を擬似太字で描く）
+    const faces=[]; const faceOf={};
+    for(const [k,f] of Object.entries(fonts)){
+      for(const [kind,data] of [["reg",f.reg],["bold",f.bold]]){
+        if(!data) continue;
+        const tf=new TTFFont(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength));
+        const face={key:k+"_"+kind,data,tf,m:this.metrics(data),used:new Map(),res:"F"+(faces.length+1)};
+        faces.push(face); faceOf[k+"_"+kind]=face;
+      }
+    }
+    const pick=(k,b)=>{ const real=b&&faceOf[k+"_bold"]; return {face:real||faceOf[k+"_reg"], fake:!!b&&!real}; };
+    const gidOf=(face,ch)=>{ const cp=ch.codePointAt(0); const g=face.tf.cmapMap.get(cp)??0; face.used.set(g,cp); return g; };
+    const ops=[]; const hex=n=>n.toString(16).padStart(4,"0");
+    const num=v=>(Math.round(v*100)/100).toString();
+    let y=H-MT;
+    const drawText=(face,fake,red,x,yb,str,size)=>{
+      let s="", adv=0;
+      for(const ch of [...str]){ const g=gidOf(face,ch); s+=hex(g); adv+=face.m.advance(g)/face.m.upm*size; }
+      const c=red?"0.93 0 0":"0 0 0";
+      ops.push(`BT ${c} rg ${c} RG ${fake?`2 Tr ${num(size*0.03)} w`:"0 Tr"} /${face.res} ${num(size)} Tf ${num(x)} ${num(yb)} Td <${s}> Tj ET`);
+      return adv;
+    };
+    for(const rs of lines){
+      const used=rs.length?rs.map(r=>pick(r.f,r.b).face):[pick("base",0).face];
+      const asc=Math.max(...used.map(f=>f.m.winAsc/f.m.upm)), desc=Math.max(...used.map(f=>f.m.winDesc/f.m.upm));
+      const base=y-asc*S;
+      ops.push(`0.75 G 0.4 w ${ML} ${num(base)} m ${num(W-ML)} ${num(base)} l S`);
+      let x=ML;
+      for(const r of rs){
+        const {face,fake}=pick(r.f,r.b);
+        // 字ごとの全角枠（Typo 上下）
+        let bx=x;
+        for(const ch of [...r.t]){
+          const g=gidOf(face,ch), a=face.m.advance(g)/face.m.upm*S;
+          if(/[㐀-鿿豈-﫿]/.test(ch)){
+            const t=face.m.typoAsc/face.m.upm*S, d=face.m.typoDesc/face.m.upm*S;
+            ops.push(`${r.f==="edit"?"1 0.55 0.55":"0.45 0.65 1"} RG 0.5 w ${num(bx)} ${num(base+d)} ${num(a)} ${num(t-d)} re S`);
+          }
+          bx+=a;
+        }
+        x+=drawText(face,fake,r.red,x,base,r.t,S);
+      }
+      y-=(asc+desc)*S;
+    }
+    // 数値の一覧（実データ）
+    y-=18;
+    const small=pick("base",0).face;
+    const info=opt.info||[];
+    const maxW=W-ML*2, fs=9;
+    for(const line of info){
+      // 幅に収まるように折り返す
+      let cur="", w=0;
+      for(const ch of [...line]){
+        const a=small.m.advance(gidOf(small,ch))/small.m.upm*fs;
+        if(w+a>maxW && cur){ drawText(small,false,false,ML,y,cur,fs); y-=13; cur="　"; w=small.m.advance(gidOf(small,"　"))/small.m.upm*fs; }
+        cur+=ch; w+=a;
+      }
+      if(cur) drawText(small,false,false,ML,y,cur,fs);
+      y-=16;
+    }
+    // 各フォントの PDF オブジェクト
+    const objs=[]; const add=s=>{ objs.push(s); return objs.length; };
+    const fontRefs=[];
+    const deflate=async u8=>{ if(typeof CompressionStream==="undefined") return null; try{ const s=new Blob([u8]).stream().pipeThrough(new CompressionStream("deflate")); return new Uint8Array(await new Response(s).arrayBuffer()); }catch(e){ return null; } };
+    const stream=async(dict,u8)=>{ const z=await deflate(u8); return z?[`<< ${dict} /Length ${z.length} /Filter /FlateDecode >>\nstream\n`,z,"\nendstream"]:[`<< ${dict} /Length ${u8.length} >>\nstream\n`,u8,"\nendstream"]; };
+    for(const face of faces){
+      if(!face.used.size) continue;
+      const sub=this.subset(face.data,[...face.used.keys()]);
+      const ff=add(await stream(`/Length1 ${sub.length}`,sub));
+      const m=face.m, k=1000/m.upm;
+      const psn=("KJ"+face.key).replace(/[^A-Za-z0-9]/g,"");
+      const desc=add(`<< /Type /FontDescriptor /FontName /${psn} /Flags 4 /FontBBox [${m.bbox.map(v=>Math.round(v*k)).join(" ")}] /ItalicAngle 0 /Ascent ${Math.round(m.typoAsc*k)} /Descent ${Math.round(m.typoDesc*k)} /CapHeight ${Math.round(m.typoAsc*k)} /StemV 80 /FontFile2 ${ff} 0 R >>`);
+      const gids=[...face.used.keys()].sort((a,b)=>a-b);
+      const wArr=gids.map(g=>`${g} [${Math.round(m.advance(g)*k)}]`).join(" ");
+      const cid=add(`<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${psn} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${desc} 0 R /W [${wArr}] /CIDToGIDMap /Identity >>`);
+      const u16=cp=>{ if(cp<0x10000) return hex(cp); const v=cp-0x10000; return hex(0xD800+(v>>10))+hex(0xDC00+(v&0x3FF)); };
+      const cmap=`/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n${gids.length} beginbfchar\n${gids.map(g=>`<${hex(g)}> <${u16(face.used.get(g))}>`).join("\n")}\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend`;
+      const tu=add(await stream("",enc.encode(cmap)));
+      const f0=add(`<< /Type /Font /Subtype /Type0 /BaseFont /${psn} /Encoding /Identity-H /DescendantFonts [${cid} 0 R] /ToUnicode ${tu} 0 R >>`);
+      fontRefs.push(`/${face.res} ${f0} 0 R`);
+    }
+    const content=add(await stream("",enc.encode(ops.join("\n"))));
+    const pagesId=objs.length+2;
+    const page=add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << ${fontRefs.join(" ")} >> >> /Contents ${content} 0 R >>`);
+    add(`<< /Type /Pages /Kids [${page} 0 R] /Count 1 >>`);
+    const cat=add(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
+    // 組み立て（xref はバイト位置）
+    const parts=[enc.encode("%PDF-1.7\n%\xE2\xE3\xCF\xD3\n")]; let pos=parts[0].length; const offs=[];
+    objs.forEach((o,i)=>{
+      offs.push(pos);
+      const seq=[`${i+1} 0 obj\n`,...(Array.isArray(o)?o:[o]),"\nendobj\n"];
+      for(const s of seq){ const b=typeof s==="string"?enc.encode(s):s; parts.push(b); pos+=b.length; }
+    });
+    let xref=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+offs.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("");
+    xref+=`trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R >>\nstartxref\n${pos}\n%%EOF\n`;
+    parts.push(enc.encode(xref));
+    return new Blob(parts,{type:"application/pdf"});
   }
 };
 
@@ -2327,6 +2668,7 @@ class App{
     this.$("expRename").addEventListener("change",()=>this._syncRenameUI());
     this.$("expBatchFiles").onchange=(e)=>{ this._batchExtra=(this._batchExtra||[]).concat([...e.target.files].map(f=>({file:f,checked:true}))); e.target.value=""; this._renderBatchList(); };
     this.$("expPairBold").onchange=()=>this._renderBatchList();
+    this.$("exportOverlay").querySelectorAll("[data-smp]").forEach(b=>b.onclick=()=>this.exportSample(b.dataset.smp));
     for(const id of ["expNewFamily","expNewFamilyJa"]) this.$(id).addEventListener("input",()=>this._evalExportWarnings());
     this.initPresets();
     this._initPreview();
@@ -3429,18 +3771,9 @@ class App{
     if(this.$("expRename").checked && !this._validEnName(this.$("expNewFamily").value)){ this._evalExportWarnings(); this.$("expNewFamily").focus(); return; }
     const info=this._gatherExportInfo();
     this.exportInfo=info;
-    this.font.renameTo = info.rename.on ? {en:info.rename.en, ja:info.rename.ja} : null;
-    this.font.dropBitmaps = !!info.dropBmp && this.font.hasEmbeddedBitmaps();
+    this._applyExportSettings(info);
     const withJson=this.$("expWithJson").checked, withTte=this.$("expWithTte").checked, withChars=this.$("expWithChars").checked;
     this.exportOpts={withJson,withTte,withChars};
-    this.font.infoOverrides = info.hasOS2 ? {
-      winAscent:info.winAscent, winDescent:info.winDescent,
-      codePage1:info.hasCodePage?info.codePage1:null,
-      fsSelection:info.fsSelection,
-      typoAscender:info.typoAscender, typoDescender:info.typoDescender, typoLineGap:info.typoLineGap,
-      hheaAscent:info.hasHhea?info.hheaAscent:null, hheaDescent:info.hasHhea?info.hheaDescent:null, hheaLineGap:info.hasHhea?info.hheaLineGap:null,
-      unicodeRanges: info.recalcUR ? this._computeUnicodeRanges() : null
-    } : null;
     this.exportOpts.pairBold=this.$("expPairBold").checked;
     this.$("exportOverlay").classList.remove("show");
     const stamp=this._stamp();
@@ -3449,6 +3782,19 @@ class App{
     if(batch.length) this._runBatch(info,batch);
     if(withTte) this.doExportGaiji({stamp});
     if(withChars) this.exportEditedChars({stamp});
+  }
+  /** 書き出し設定（名前・ビットマップ・OS/2 など）を開いているフォントに設定する */
+  _applyExportSettings(info){
+    this.font.renameTo = info.rename.on ? {en:info.rename.en, ja:info.rename.ja} : null;
+    this.font.dropBitmaps = !!info.dropBmp && this.font.hasEmbeddedBitmaps();
+    this.font.infoOverrides = info.hasOS2 ? {
+      winAscent:info.winAscent, winDescent:info.winDescent,
+      codePage1:info.hasCodePage?info.codePage1:null,
+      fsSelection:info.fsSelection,
+      typoAscender:info.typoAscender, typoDescender:info.typoDescender, typoLineGap:info.typoLineGap,
+      hheaAscent:info.hasHhea?info.hheaAscent:null, hheaDescent:info.hasHhea?info.hheaDescent:null, hheaLineGap:info.hasHhea?info.hheaLineGap:null,
+      unicodeRanges: info.recalcUR ? this._computeUnicodeRanges() : null
+    } : null;
   }
   /* ---- ほかの太さの一括書き出し ---- */
   /** 同じ書体の別の太さ（fonts フォルダ内）と、追加したファイルを一覧にする */
@@ -3496,53 +3842,134 @@ class App{
     return res.arrayBuffer();
   }
   /** 選んだ太さそれぞれに編集記録を再生し、同じ書き出し設定で TTF を作る */
-  async _runBatch(info,items){
-    const data=this._projectData();
+  /* ---- 検証用サンプル（Word / PowerPoint / PDF） ---- */
+  _siblingPath(label){
+    if(!this.fontPath) return null;
+    const me=FONT_CATALOG.describe(this.fontPath);
+    const hit=(this._presetPaths||[]).map(p=>FONT_CATALOG.describe(p)).find(d=>d.group===me.group && d.path!==this.fontPath && d.label.toLowerCase()===label.toLowerCase() && d.license!=="windows");
+    return hit?hit.path:null;
+  }
+  _glyphYRange(tf,ch){
+    const g=tf.cmapMap.get(ch.codePointAt(0)); if(g==null) return null;
+    const cs=tf.editedGlyphs.has(g)?tf.editedGlyphs.get(g):tf._rawContours(g,0);
+    let lo=Infinity, hi=-Infinity; for(const c of cs) for(const p of c){ if(p.y<lo) lo=p.y; if(p.y>hi) hi=p.y; }
+    return lo===Infinity?null:{lo,hi};
+  }
+  async exportSample(kind){
+    if(!this.font||!this._expInfo) return;
+    if(this._licBlocked){ this.banner("smpBanner","err","利用規約のチェックで止まっているため作成できません。"); return; }
+    const info=this._gatherExportInfo();
+    if(!info.rename.on || !this._validEnName(info.rename.en)){ this.banner("smpBanner","warn","元のフォントと区別するため、「配布用の独自フォント名に書き換える」をONにして新しい名前を入れてください。"); return; }
+    const text=(this.$("smpText").value||"").trim()||"石川啄木";
+    this.banner("smpBanner","ok","作成中…（フォントを埋め込むため少し時間がかかります）");
+    try{
+      const ctx=this._batchCtx(info);
+      // 書き出し後（Regular）：書き出しと同じ設定で作る
+      const keep=[this.font.renameTo,this.font.dropBitmaps,this.font.infoOverrides];
+      let editReg;
+      try{ this._applyExportSettings(info); editReg=this.font.export(); } finally { [this.font.renameTo,this.font.dropBitmaps,this.font.infoOverrides]=keep; }
+      const baseReg=new Uint8Array(this.fontBuf.slice(0));
+      // 太字：同梱フォントに Bold があれば元／書き出し後とも本物の Bold を使う（なければ擬似太字）
+      let baseBold=null, editBold=null; const notes=[];
+      const bp=this._siblingPath("Bold");
+      const regularish=!(this._weightSuffix(info)||"").trim() && !info.isBold;
+      if(bp && regularish){
+        try{
+          const bbuf=await this._fetchFontPath(bp);
+          baseBold=new Uint8Array(bbuf.slice(0));
+          if(ctx.pair){ const r=this._buildWeightFont(bbuf,bp.split("/").pop(),info,ctx); if(!r.err) editBold=r.out; else notes.push("書き出し後の Bold："+r.err); }
+          else notes.push("書き出し後の太字は擬似太字です（「Bold は同じフォント名の太字として組にする」がOFFのため）");
+        }catch(e){ notes.push("Bold のフォントを読み込めなかったため、太字は擬似太字です"); }
+      } else notes.push("太字は擬似太字（Word / PowerPoint の自動太字）です");
+      const bi=this.font.readFontInfo();
+      const baseEn=bi.familyEn||bi.family||"Base", baseJa=bi.familyJa||"";
+      const fonts={
+        base:{name:baseJa||baseEn, alt:baseEn, label:baseEn, reg:baseReg, bold:baseBold},
+        edit:{name:info.rename.ja||info.rename.en, alt:info.rename.en, label:info.rename.en, reg:editReg, bold:editBold}
+      };
+      const edited=new Set([...text].filter(ch=>{ const g=this.font.cmapMap.get(ch.codePointAt(0)); return g!=null && this.font.editedGlyphs.has(g); }));
+      if(!edited.size) notes.push(`「${text}」に編集した字がないため、混在の行もすべて元のフォントになります`);
+      const lines=SampleKit.lines(fonts,text,edited);
+      const stem=TTFFont.psNameFrom(info.rename.en).replace(/-Regular$/,"")+"-sample";
+      const kinds=kind==="all"?["docx","pptx","pdf"]:[kind];
+      const made=[];
+      for(const k of kinds){
+        let blob;
+        if(k==="docx") blob=await SampleKit.docx(fonts,lines);
+        else if(k==="pptx") blob=await SampleKit.pptx(fonts,lines);
+        else {
+          const f3=(n,u)=>(n/u).toFixed(3);
+          const mline=(lab,u8)=>{ const m=SampleKit.metrics(u8); return `${lab}：EM ${m.upm} ／ Win 上${f3(m.winAsc,m.upm)} 下${f3(m.winDesc,m.upm)} ／ Typo 上${f3(m.typoAsc,m.upm)} 下${f3(m.typoDesc,m.upm)} 行間${f3(m.typoGap,m.upm)} ／ hhea 上${f3(m.hheaAsc,m.upm)} 下${f3(m.hheaDesc,m.upm)} 行間${f3(m.hheaGap,m.upm)} ／ Typo優先 ${m.fsSel&0x80?"ON":"OFF"}`; };
+          const baseTf=new TTFFont(this.fontBuf.slice(0)), upE=this.font.unitsPerEm, upB=baseTf.unitsPerEm;
+          const info2=["灰色の線＝ベースライン　青枠＝元のフォントの全角枠（Typo の上下）　赤枠＝書き出し後の全角枠　行の高さ＝Win の上下（Word と同じ計算）",
+            mline("元　　　"+baseEn,baseReg), mline("書き出し後 "+info.rename.en,editReg)];
+          for(const ch of edited){ const a=this._glyphYRange(baseTf,ch), b=this._glyphYRange(this.font,ch);
+            if(a&&b) info2.push(`「${ch}」字形の上下（em）：元 上${f3(a.hi,upB)} 下${f3(a.lo,upB)} ／ 書き出し後 上${f3(b.hi,upE)} 下${f3(b.lo,upE)}`); }
+          for(const n of notes) info2.push("※"+n);
+          blob=await SampleKit.pdf(fonts,lines,{info:info2});
+        }
+        const name=`${stem}.${k}`;
+        this._downloadBlob(blob,name); made.push(name);
+        await new Promise(r=>setTimeout(r,400));
+      }
+      this.banner("smpBanner","ok",`${made.join("、")} を保存しました。${notes.length?"<br>"+notes.map(n=>"※"+n.replace(/[&<>]/g,"")).join("<br>"):""}`);
+    }catch(err){ this.banner("smpBanner","err","サンプルを作れませんでした："+(err&&err.message||err)); }
+  }
+  /** 一括書き出し・サンプルで共通の名前の決め方（Regular 基準の名前と、Bold を組にするか） */
+  _batchCtx(info){
     const mainSub=(this._weightSuffix(info)||"").trim();
     let baseEn=info.rename.on?info.rename.en:"", baseJa=info.rename.on?info.rename.ja:"";
     const strip=(v)=>mainSub?v.replace(new RegExp("\\s*\\b"+mainSub.replace(/[^A-Za-z0-9]/g,"")+"\\b","i"),"").replace(/\s+/g," ").trim():v;
-    baseEn=strip(baseEn); baseJa=strip(baseJa);
-    const pair=this.$("expPairBold").checked && !mainSub && !info.isBold;
+    return {data:this._projectData(), baseEn:strip(baseEn), baseJa:strip(baseJa), pair:this.$("expPairBold").checked && !mainSub && !info.isBold};
+  }
+  /** 別の太さのフォントに編集記録を再生し、同じ書き出し設定で TTF を作る。失敗時は {err} */
+  _buildWeightFont(buf,label,info,ctx){
+    if(TTFFont.isCollection(buf)) return {err:"TTC は一括書き出しに未対応です（個別に開いて書き出してください）"};
+    const f=new TTFFont(buf);
+    if(f.licenseInfo().level==="ng") return {err:"利用規約で改変できないフォントのため書き出しません"};
+    const {results,review}=this._replayRecipes(f,ctx.data,{partial:false});
+    const done=results.filter(r=>r.clean).length;
+    if(!done) return {err:"自動で再現できる字がありませんでした"};
+    const fi=f.readFontInfo();
+    const sub=(fi.subEn||"").trim()||label.replace(/\.[^.]+$/,"").split("-").pop();
+    const isReg=/^(regular|normal|標準)$/i.test(sub);
+    const asBold=ctx.pair && this._isBoldName(sub);
+    if(info.rename.on){
+      const en=asBold||isReg?ctx.baseEn:`${ctx.baseEn} ${sub}`;
+      const ja=ctx.baseJa?(asBold||isReg?ctx.baseJa:`${ctx.baseJa} ${sub}`):"";
+      f.renameTo={en:en.slice(0,60),ja,style:asBold?"Bold":"Regular"};
+    }
+    f.dropBitmaps=!!info.dropBmp && f.hasEmbeddedBitmaps();
+    if(fi.hasOS2){
+      let fs=fi.fsSelection||0;
+      if(info.useTypoMetrics) fs|=(1<<7); else fs&=~(1<<7);
+      if(asBold){ fs|=0x20; fs&=~0x40; fs&=~0x01; }
+      else if(this.$("expSetRegular").checked||info.rename.on){ fs|=0x40; fs&=~0x01; fs&=~0x20; fs&=~0x200; }
+      f.infoOverrides={
+        winAscent:info.winAscent, winDescent:info.winDescent,
+        codePage1:fi.hasCodePage?info.codePage1:null, fsSelection:fs>>>0,
+        typoAscender:info.typoAscender, typoDescender:info.typoDescender, typoLineGap:info.typoLineGap,
+        hheaAscent:fi.hasHhea?info.hheaAscent:null, hheaDescent:fi.hasHhea?info.hheaDescent:null, hheaLineGap:fi.hasHhea?info.hheaLineGap:null,
+        unicodeRanges: info.recalcUR ? this._computeUnicodeRanges(f) : null
+      };
+    }
+    const out=f.export();
+    if(!this._selfCheck(out,f)) return {err:"自己チェックに失敗したため保存しませんでした"};
+    const outName=f.renameTo?TTFFont.psNameFrom(f.renameTo.en,f.renameTo.style)+".ttf":label.replace(/\.[^.]+$/,"")+"-edited-"+this._stamp()+".ttf";
+    return {f,out,outName,done,review,asBold};
+  }
+  async _runBatch(info,items){
+    const ctx=this._batchCtx(info);
     const lines=[];
     for(const it of items){
       const label=it.label;
       try{
-        let buf=it.file?await it.file.arrayBuffer():await this._fetchFontPath(it.path);
-        if(TTFFont.isCollection(buf)){ lines.push(`${label}：TTC は一括書き出しに未対応です（個別に開いて書き出してください）`); continue; }
-        const f=new TTFFont(buf);
-        if(f.licenseInfo().level==="ng"){ lines.push(`${label}：利用規約で改変できないフォントのため書き出しません`); continue; }
-        const {results,review}=this._replayRecipes(f,data,{partial:false});
-        const done=results.filter(r=>r.clean).length;
-        if(!done){ lines.push(`${label}：自動で再現できる字がありませんでした`); continue; }
-        const fi=f.readFontInfo();
-        const sub=(fi.subEn||"").trim()||label.replace(/\.[^.]+$/,"").split("-").pop();
-        const isReg=/^(regular|normal|標準)$/i.test(sub);
-        const asBold=pair && this._isBoldName(sub);
-        if(info.rename.on){
-          const en=asBold||isReg?baseEn:`${baseEn} ${sub}`;
-          const ja=baseJa?(asBold||isReg?baseJa:`${baseJa} ${sub}`):"";
-          f.renameTo={en:en.slice(0,60),ja,style:asBold?"Bold":"Regular"};
-        }
-        f.dropBitmaps=!!info.dropBmp && f.hasEmbeddedBitmaps();
-        if(fi.hasOS2){
-          let fs=fi.fsSelection||0;
-          if(info.useTypoMetrics) fs|=(1<<7); else fs&=~(1<<7);
-          if(asBold){ fs|=0x20; fs&=~0x40; fs&=~0x01; }
-          else if(this.$("expSetRegular").checked||info.rename.on){ fs|=0x40; fs&=~0x01; fs&=~0x20; fs&=~0x200; }
-          f.infoOverrides={
-            winAscent:info.winAscent, winDescent:info.winDescent,
-            codePage1:fi.hasCodePage?info.codePage1:null, fsSelection:fs>>>0,
-            typoAscender:info.typoAscender, typoDescender:info.typoDescender, typoLineGap:info.typoLineGap,
-            hheaAscent:fi.hasHhea?info.hheaAscent:null, hheaDescent:fi.hasHhea?info.hheaDescent:null, hheaLineGap:fi.hasHhea?info.hheaLineGap:null,
-            unicodeRanges: info.recalcUR ? this._computeUnicodeRanges(f) : null
-          };
-        }
-        const out=f.export();
-        if(!this._selfCheck(out,f)){ lines.push(`${label}：自己チェックに失敗したため保存しませんでした`); continue; }
-        const outName=f.renameTo?TTFFont.psNameFrom(f.renameTo.en,f.renameTo.style)+".ttf":label.replace(/\.[^.]+$/,"")+"-edited-"+this._stamp()+".ttf";
-        this._downloadBlob(new Blob([out],{type:"font/ttf"}),outName);
-        await new Promise(r=>setTimeout(r,400));
-        lines.push(`${label} → ${outName}（${done}字${review.length?`、要確認 ${review.join("")}`:""}）`);
+        const buf=it.file?await it.file.arrayBuffer():await this._fetchFontPath(it.path);
+        const r=this._buildWeightFont(buf,label,info,ctx);
+        if(r.err){ lines.push(`${label}：${r.err}`); continue; }
+        this._downloadBlob(new Blob([r.out],{type:"font/ttf"}),r.outName);
+        await new Promise(res=>setTimeout(res,400));
+        lines.push(`${label} → ${r.outName}（${r.done}字${r.review.length?`、要確認 ${r.review.join("")}`:""}）`);
       }catch(err){ lines.push(`${label}：読み込めませんでした`); }
     }
     const el=this.$("exportBanner");
