@@ -349,8 +349,7 @@ a.link:hover{text-decoration:underline}
     <div class="file-state" id="fileState">フォント未読み込み</div>
     <span class="count-pill" id="countPill">編集 0 字</span>
     <input type="file" id="fileInput" accept=".ttf,.ttc,.otc" hidden>
-    <button class="btn ghost" id="loadBtn" style="width:auto">フォントを開く</button>
-    <button class="btn ghost" id="helpBtn" style="width:auto">ヘルプ</button>
+    <button class="btn ghost" id="helpBtn" style="width:auto">？ 使い方</button>
   </header>
 
   <!-- ===== RIBBON ===== -->
@@ -372,7 +371,7 @@ a.link:hover{text-decoration:underline}
         <button class="tbtn" id="toolAddCurve" title="曲線点を追加 (S)"><span class="ic">～</span><span class="tx">曲線点</span></button>
         <button class="tbtn" id="toolScissors" title="はさみ・輪郭上の2点で分割 (K)"><span class="ic">✂</span><span class="tx">はさみ</span></button>
         <button class="tbtn" id="toolFreehand" title="フリーハンドで図形を描く (P)"><span class="ic">✎</span><span class="tx">フリーハンド</span></button>
-        <button class="tbtn" id="toolPan" title="画面移動 (Space)"><span class="ic">✋</span><span class="tx">移動</span></button>
+        <button class="tbtn" id="toolPan" title="手のひら・画面移動 (H／Space を押している間)"><span class="ic">✋</span><span class="tx">移動</span></button>
       </div>
     </div>
     <div class="tgroup">
@@ -416,7 +415,7 @@ a.link:hover{text-decoration:underline}
           </div>
           <div class="dropzone" id="dropzone">
             <b>TTFをドラッグ＆ドロップ</b>
-            <small>または「フォントを開く」。.ttf / .ttc（TrueType輪郭）。.otf は「OTFをTTFに変換.bat」で変換してから</small>
+            <small>またはクリックして選択。.ttf / .ttc（TrueType輪郭）。.otf は「OTFをTTFに変換.bat」で変換してから</small>
           </div>
           <div class="face-pick" id="facePick" style="display:none"></div>
           <div id="fontBanner"></div>
@@ -564,8 +563,9 @@ a.link:hover{text-decoration:underline}
 
         <div class="help-sec">
           <h3>道具（ショートカット）</h3>
-          <p><span class="kbd">V</span>選択　<span class="kbd">T</span>自由変形　<span class="kbd">R</span>回転　<span class="kbd">A</span>角点追加　<span class="kbd">S</span>曲線点追加　<span class="kbd">K</span>はさみ　<span class="kbd">P</span>フリーハンド　<span class="kbd">Space</span>画面移動　<span class="kbd">[ ]</span>回転(1°・Shiftで15°)　<span class="kbd">F</span>全体表示</p>
+          <p><span class="kbd">V</span>選択　<span class="kbd">T</span>自由変形　<span class="kbd">R</span>回転　<span class="kbd">A</span>角点追加　<span class="kbd">S</span>曲線点追加　<span class="kbd">K</span>はさみ　<span class="kbd">P</span>フリーハンド　<span class="kbd">H</span>手のひら　<span class="kbd">[ ]</span>回転(1°・Shiftで15°)　<span class="kbd">F</span>全体表示</p>
           <p style="margin-top:6px">「合体」ボタンは選択した複数図形をアウトライン統合します（下記）。</p>
+          <p style="margin-top:6px"><b>表示の操作（Photoshop / Illustrator と同じ）</b>：<span class="kbd">Space</span>を押している間は手のひら（ドラッグで画面移動）　<span class="kbd">Space+Ctrl+クリック</span>拡大　<span class="kbd">Space+Alt+クリック</span>縮小　<span class="kbd">ホイール</span>上下スクロール　<span class="kbd">Shift+ホイール</span>左右スクロール　<span class="kbd">Ctrl+ホイール</span>／ピンチ 拡大縮小　<span class="kbd">中ボタンドラッグ</span>画面移動　<span class="kbd">Ctrl + ／ Ctrl −</span>拡大／縮小　<span class="kbd">Ctrl+0</span>全体表示</p>
         </div>
 
         <div class="help-sec">
@@ -1775,12 +1775,35 @@ class Editor{
     this.hud.innerHTML=`対象 <b>${ch||"—"}</b> ／ 輪郭 ${this.contours.length} ／ 道具 <b>${toolName}</b><br>${l2}`;
   }
 
+  /** 画面上の点 (px,py) を中心に拡大縮小 */
+  zoomAt(px,py,factor){
+    if(!this.upm) return;
+    const [fx,fy]=this.toFont(px,py); const g=USER_SETTINGS.geom;
+    this.scale=Math.max(g.minZoom,Math.min(g.maxZoom,this.scale*factor));
+    const [nsx,nsy]=this.toScreen(fx,fy); this.tx+=px-nsx; this.ty+=py-nsy; this.draw();
+  }
+  zoomCenter(factor){ const r=this.canvas.getBoundingClientRect(); this.zoomAt(r.width/2,r.height/2,factor); }
+  /** ホイール：Photoshop / Illustrator と同じく、そのまま＝上下スクロール、Shift＝左右スクロール、Ctrl/Alt（トラックパッドのピンチ）＝拡大縮小 */
   onWheel(e){
     e.preventDefault(); if(!this.upm) return;
-    const [px,py]=this._localXY(e); const [fx,fy]=this.toFont(px,py);
-    const step=USER_SETTINGS.geom.zoomStep; let ns=this.scale*(e.deltaY<0?step:1/step);
-    ns=Math.max(USER_SETTINGS.geom.minZoom,Math.min(USER_SETTINGS.geom.maxZoom,ns)); this.scale=ns;
-    const [nsx,nsy]=this.toScreen(fx,fy); this.tx+=px-nsx; this.ty+=py-nsy; this.draw();
+    if(e.ctrlKey||e.metaKey||e.altKey){
+      const [px,py]=this._localXY(e);
+      const factor=Math.pow(USER_SETTINGS.geom.zoomStep, -Math.sign(e.deltaY)*Math.min(3,Math.max(1,Math.abs(e.deltaY)/50)));
+      this.zoomAt(px,py,factor); return;
+    }
+    const unit=e.deltaMode===1?16:(e.deltaMode===2?this.cssH:1);
+    let dx=e.deltaX*unit, dy=e.deltaY*unit;
+    if(e.shiftKey && !dx){ dx=dy; dy=0; }
+    this.tx-=dx; this.ty-=dy; this.draw();
+  }
+  /** カーソル形状：Space／手のひらツール＝手、移動中＝つかんだ手、Space+Ctrl＝拡大、Space+Alt＝縮小 */
+  updateCursor(){
+    const a=this.app, c=this.canvas.style;
+    if(this.mode==="pan"){ c.cursor="grabbing"; return; }
+    if(a.spaceDown && (a.ctrlDown)){ c.cursor="zoom-in"; return; }
+    if(a.spaceDown && a.altDown){ c.cursor="zoom-out"; return; }
+    if(a.spaceDown || this.tool==="pan"){ c.cursor="grab"; return; }
+    c.cursor = ({addcorner:"crosshair",addcurve:"crosshair",scissors:"crosshair",freehand:"crosshair",rotate:"alias"})[this.tool] || "default";
   }
 
   // POINTER
@@ -1788,7 +1811,11 @@ class Editor{
     if(!this.upm) return;
     this.canvas.setPointerCapture(e.pointerId);
     const [px,py]=this._localXY(e); this.dragStart=[px,py]; this.dragMoved=false;
-    if(this.tool==="pan"||this.app.spaceDown){ this.mode="pan"; this.panStart=[this.tx,this.ty]; return; }
+    // Space+Ctrl+クリック＝拡大、Space+Alt+クリック＝縮小（Photoshop / Illustrator と同じ）
+    if(this.app.spaceDown && (e.ctrlKey||e.metaKey)){ this.zoomAt(px,py,2); this.mode="none"; return; }
+    if(this.app.spaceDown && e.altKey){ this.zoomAt(px,py,0.5); this.mode="none"; return; }
+    // 手のひら：手のひらツール、Space を押しながら、またはホイール（中ボタン）ドラッグ
+    if(this.tool==="pan"||this.app.spaceDown||e.button===1){ e.preventDefault(); this.mode="pan"; this.panStart=[this.tx,this.ty]; this.updateCursor(); return; }
     if(this.tool==="addcorner"){ this._insertPoint(px,py,true); this.mode="none"; return; }
     if(this.tool==="addcurve"){ this._insertPoint(px,py,false); this.mode="none"; return; }
     if(this.tool==="scissors"){ this._scissorsClick(px,py,e.shiftKey); this.mode="none"; return; }
@@ -1876,7 +1903,7 @@ class Editor{
   onUp(e){
     if(this.mode==="freehand"){ this._fhEnd(); if(this.canvas.hasPointerCapture&&this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId); return; }
     if((this.mode==="move"||this.mode==="rotate"||this.mode==="transform") && this.dragMoved){ this._commitDrag(this.mode); }
-    this.mode="none"; this._snap=null; this._tf=null; this.marquee=null;
+    this.mode="none"; this._snap=null; this._tf=null; this.marquee=null; this.updateCursor();
     if(this.canvas.hasPointerCapture&&this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
     this.draw();
   }
@@ -2140,7 +2167,6 @@ class App{
     this.updateUndoButtons();
   }
   _bind(){
-    this.$("loadBtn").onclick=()=>this.$("fileInput").click();
     this.$("fileInput").onchange=(e)=>{ if(e.target.files[0]) this.loadFont(e.target.files[0]); };
     this.$("presetSelect").onchange=(e)=>{ if(e.target.value) this.loadPreset(e.target.value); };
     this.$("fontDirInput").onchange=(e)=>this.pickFontDir(e.target.files);
@@ -2198,6 +2224,8 @@ class App{
     this.$("donorCanvas").addEventListener("pointerdown",(e)=>this.onDonorClick(e));
     window.addEventListener("keydown",e=>this.onKey(e,true));
     window.addEventListener("keyup",e=>this.onKey(e,false));
+    // 別ウィンドウに切り替えたときに Space / Ctrl / Alt が押されたままにならないよう解除
+    window.addEventListener("blur",()=>{ this.spaceDown=this.ctrlDown=this.altDown=false; this.editor.updateCursor(); });
   }
   _dnd(){
     const dz=this.$("dropzone");
@@ -2275,10 +2303,18 @@ class App{
     return inside;
   }
   onKey(e,down){
-    if(e.target.tagName==="INPUT") return;
-    if(e.key===" "){ this.spaceDown=down; if(down) e.preventDefault(); return; }
+    if(e.key==="Control"||e.key==="Meta") this.ctrlDown=down;
+    if(e.key==="Alt"){ this.altDown=down; if(this.spaceDown) e.preventDefault(); }
+    if(["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName)){ this.editor.updateCursor(); return; }
+    // Space を押している間は手のひら（ボタンにフォーカスがあっても押されないよう、既定動作を止める）
+    if(e.key===" "){ this.spaceDown=down; e.preventDefault(); this.editor.updateCursor(); return; }
+    this.editor.updateCursor();
     if(!down) return;
     const mod=e.ctrlKey||e.metaKey;
+    // 表示の拡大縮小：Ctrl + / Ctrl - ／ Ctrl+0＝全体表示（Photoshop / Illustrator と同じ）
+    if(mod && (e.key==="+"||e.key==="="||e.key===";")){ this.editor.zoomCenter(1.25); e.preventDefault(); return; }
+    if(mod && (e.key==="-"||e.key==="_")){ this.editor.zoomCenter(0.8); e.preventDefault(); return; }
+    if(mod && e.key==="0"){ this.editor.fit(); e.preventDefault(); return; }
     if(mod && (e.key==="z"||e.key==="Z")){ if(e.shiftKey) this.history.doRedo(); else this.history.doUndo(); e.preventDefault(); return; }
     if(mod && (e.key==="y"||e.key==="Y")){ this.history.doRedo(); e.preventDefault(); return; }
     if(mod && (e.key==="a"||e.key==="A")){ this.editor.selectAllPoints(); e.preventDefault(); return; }
@@ -2299,6 +2335,7 @@ class App{
     else if(e.key==="s"||e.key==="S"){ this.setTool("addcurve"); }
     else if(e.key==="k"||e.key==="K"){ this.setTool("scissors"); }
     else if(e.key==="p"||e.key==="P"){ this.setTool("freehand"); }
+    else if(e.key==="h"||e.key==="H"){ this.setTool("pan"); }
     else if(e.key==="c"||e.key==="C"){ this.editor.toggleCurvePoint(); }
     else if(e.key==="["){ this.editor.rotateBy(e.shiftKey?15:1); }
     else if(e.key==="]"){ this.editor.rotateBy(e.shiftKey?-15:-1); }
@@ -2309,6 +2346,7 @@ class App{
     if(t==="transform" && !this.editor.hasSelection() && this.editor.contours.length) this.editor.selectAllPoints();
     for(const [id,name] of [["toolSelect","select"],["toolTransform","transform"],["toolRotate","rotate"],["toolAddCorner","addcorner"],["toolAddCurve","addcurve"],["toolScissors","scissors"],["toolFreehand","freehand"],["toolPan","pan"]])
       this.$(id).classList.toggle("on",t===name);
+    this.editor.updateCursor();
     this.editor.draw();
   }
   copySelection(){
@@ -2765,6 +2803,8 @@ class App{
     this._origMetrics={};
     for(const [,id] of this._metricFields()) this._origMetrics[id]=this.$(id).value;
     this._origMetrics.expUseTypo=this.$("expUseTypo").checked;
+    // 初回は Word / PowerPoint 向けの推奨設定を初期値にする（2回目以降は前回の設定を復元）
+    if(!this.exportInfo) this.applyRecommendedExport("Word / PowerPoint 向けの推奨設定を初期値にしました");
     this.banner("gaijiBanner",null); this.banner("charsBanner",null);
     this._evalExportWarnings();
     this.$("exportOverlay").classList.add("show");
@@ -2865,7 +2905,7 @@ class App{
     this._evalExportWarnings();
     this._showMetricDiff("この行高に合わせるを適用しました");
   }
-  applyRecommendedExport(){
+  applyRecommendedExport(note){
     const info=this._expInfo; if(!info) return;
     const ink=this._expInk||{top:info.yMax,bottom:info.yMin};
     if(info.hasOS2){
@@ -2879,7 +2919,7 @@ class App{
     if(!this._validEnName(this.$("expNewFamily").value)) this.$("expNewFamily").value=this._suggestEnName(info);
     if(this.font.hasEmbeddedBitmaps()) this.$("expDropBmp").checked=true;
     this._syncRenameUI();
-    this._showMetricDiff("推奨設定を適用しました");
+    this._showMetricDiff(typeof note==="string"?note:"推奨設定を適用しました");
   }
   _metricFields(){ return [
     ["usWinAscent（上）","expWinAsc"],
@@ -2978,9 +3018,10 @@ class App{
     try{ out=this.font.export(); }
     catch(err){ this.banner("exportBanner","err","書き出し処理でエラー: "+(err&&err.message||err)); return; }
     if(!this._selfCheck(out)){ this.banner("exportBanner","err",USER_SETTINGS.strings.exportSelfFail); return; }
-    const base=(this.fontName||"font").replace(/\.[^.]+$/,"");
+    const base=this._exportBase();
     const stamp=opts.stamp||this._stamp();
-    const outName=base+"-edited-"+stamp+".ttf";
+    // 独自フォント名に書き換えた場合は、ファイル名もそのフォント名（PostScript名）にする
+    const outName=this.font.renameTo ? base+".ttf" : base+"-edited-"+stamp+".ttf";
     this._downloadBlob(new Blob([out],{type:"font/ttf"}),outName);
     let msg=USER_SETTINGS.strings.exportOkSelf(outName);
     if(opts.withJson!==false){
@@ -2989,6 +3030,11 @@ class App{
       msg+=` ／ ${jsonName} も保存`;
     }
     this.banner("exportBanner","ok",msg);
+  }
+  /** 書き出しファイル名の元：独自名に書き換える場合はその PostScript 名、そうでなければ元のファイル名 */
+  _exportBase(){
+    if(this.font && this.font.renameTo) return TTFFont.psNameFrom(this.font.renameTo.en);
+    return (this.fontName||"font").replace(/\.[^.]+$/,"");
   }
   _selfCheck(buf){
     try{
@@ -3061,7 +3107,7 @@ class App{
     try{ out=gf.export(); }
     catch(e){ this.banner("gaijiBanner","err","外字書き出しでエラー: "+(e&&e.message||e)); return; }
     if(!this._selfCheckOn(gf,out)){ this.banner("gaijiBanner","err",G.selfFail); return; }
-    const base=(this.fontName||"font").replace(/\.[^.]+$/,"");
+    const base=this._exportBase();
     const outName=base+"-edited-"+(opts.stamp||this._stamp())+".tte";
     this._downloadBlob(new Blob([out],{type:"application/octet-stream"}),outName);
     this.banner("gaijiBanner","ok",G.okSelf(outName,n));
@@ -3112,7 +3158,7 @@ class App{
     if(!this.font){ this.banner("charsBanner","warn",USER_SETTINGS.strings.needFontFirst); return; }
     if(this.font.editedGlyphs.size===0){ this.banner("charsBanner","warn",USER_SETTINGS.strings.exportNoEdit); return; }
     const chars=this.worklist.filter(cp=>{ const g=this.font.cmapMap.get(cp); return g!=null && this.font.editedGlyphs.has(g); }).map(cp=>String.fromCodePoint(cp));
-    const base=(this.fontName||"kyujitai").replace(/\.[^.]+$/,"");
+    const base=this._exportBase();
     const outName=base+"-chars-"+(opts.stamp||this._stamp())+".txt";
     this._downloadBlob(new Blob([chars.join("")],{type:"text/plain;charset=utf-8"}),outName);
     this.banner("charsBanner","ok",`${outName}（${chars.length}字）を保存しました。`);
@@ -3190,7 +3236,7 @@ function initTipChip(){
     toolAddCurve:"<b>曲線点を追加</b> (<span class='k'>S</span>)　輪郭線上をクリックして曲線点を挿入。",
     toolScissors:"<b>はさみ</b> (<span class='k'>K</span>)　輪郭上の2点をクリックで分割。1点目の後に Shift で水平/垂直に吸着。",
     toolFreehand:"<b>フリーハンド</b> (<span class='k'>P</span>)　ドラッグで輪郭を描き、離すと閉じた図形になります。",
-    toolPan:"<b>画面移動</b> (<span class='k'>Space</span>)　ドラッグで表示位置を移動。ホイールで拡大縮小。",
+    toolPan:"<b>手のひら</b> (<span class='k'>H</span>／<span class='k'>Space</span>を押している間)　ドラッグで表示位置を移動。Ctrl+ホイールで拡大縮小。",
     btnUndo:"<b>元に戻す</b> (<span class='k'>Ctrl+Z</span>)",
     btnRedo:"<b>やり直し</b> (<span class='k'>Ctrl+Shift+Z</span>)",
     btnDelPts:"<b>点を削除</b> (<span class='k'>Delete</span>)　選択中の点を削除。",
