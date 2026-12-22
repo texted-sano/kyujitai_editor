@@ -30,7 +30,7 @@ job.json の例：
 ```
 
 - 文章をそのまま `chars` に入れてよい。漢字だけを取り出す。
-- 出力フォルダに、フォント（.ttf）、字の区分表（.csv）、作業ファイル（.json）、`result.json` が入る。
+- 出力フォルダに、フォント（.ttf）、字の区分表（.csv）、ライセンス文（OFL-○○.txt）、作業ファイル（.json）、`result.json` が入る。
 - 判断が必要な字があると、書き出さずに `exported: false` と `waiting` を返す（終了コード 1）。`waiting` を見て job.json を直し、もう一度実行する。
 
 ### job.json の項目
@@ -54,6 +54,7 @@ job.json の例：
 | `nameJa` | なし | 日本語のフォント名 |
 | `weights` | `[]` | 一緒に書き出すほかの太さ。例 `["Bold"]`、全部なら `"all"` |
 | `report` | `true` | 字の区分表（.csv） |
+| `license` | `true` | 使ったフォントのライセンス文（OFL-○○.txt）。人に渡すフォントには必ず付ける |
 | `json` | `true` | 作業ファイル（あとで続きを編集できる） |
 | `tte` / `chars` | `false` | 外字ファイル / 漢字一覧 |
 | `sample` | なし | 文を入れると、確認用の Word / PowerPoint / PDF も作る |
@@ -118,7 +119,7 @@ await kyujitai.image("箪");
 
 ## 人への報告の形
 
-- 書き出したファイル名
+- 書き出したファイル名（ライセンス文は、.ttf と一緒に渡すものだと伝える）
 - 収録字・補充字・組立字の字数と、補充字・組立字の一覧
 - `needsReview` の字と、その理由
 - `choices` で自分が選んだ字と、選んだ理由

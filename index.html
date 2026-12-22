@@ -934,7 +934,8 @@ a.link:hover{text-decoration:underline}
           <b>■ Noto Sans JP（SIL OFL 1.1）を使う場合</b><br>
           ・<b>著作権・ライセンス表示は消さない</b>：フォント情報「TTF名」内の <b>Copyright（著作権）／License（ライセンス本文）／License URL</b> はそのまま残します（削除・改変は規約違反）。<br>
           ・<b>フォント名は必ず変える</b>（手順4）。「Noto」等の名前をそのまま使わない。<br>
-          ・改変版も <b>同じOFLで配布</b> し、<b>フォント単体を有償で売らない</b>（他の成果物に同梱するのは可）。<br><br>
+          ・改変版も <b>同じOFLで配布</b> し、<b>フォント単体を有償で売らない</b>（他の成果物に同梱するのは可）。<br>
+          ・<b>ライセンス文を一緒に渡す</b>：書き出すと、使ったフォントのライセンス文（OFL-○○.txt）も保存されます。中身を変えずに、.ttf と一緒に渡してください。<br><br>
           <b>■ 他のフォントに変える場合</b><br>
           ・游明朝／游ゴシック（Windows同梱）や市販フォントの多くは <b>改変・再配布が禁止</b> です。<br>
           ・使う前に必ず、そのフォントが <b>「改変」と「再配布（埋め込み配布）」を許可</b> しているか確認してください。<b>ここは技術ではなく権利の問題で、最優先</b>です。
@@ -1059,6 +1060,7 @@ a.link:hover{text-decoration:underline}
         <div class="exp-batch">
         <label class="exp-opt"><input type="checkbox" id="expWithJson" checked>設定復元用のJSON</label>
         <label class="exp-opt"><input type="checkbox" id="expWithReport" checked>字の区分表（.csv）</label>
+        <label class="exp-opt"><input type="checkbox" id="expWithLicense" checked>ライセンス文（.txt）</label>
         <label class="exp-opt"><input type="checkbox" id="expWithTte">外字ファイル（.tte）</label>
         <label class="exp-opt"><input type="checkbox" id="expWithChars">編集済みの漢字一覧（.txt）</label>
         </div>
@@ -1223,6 +1225,7 @@ a.link:hover{text-decoration:underline}
    CONFIG
 ========================================================================= */
 const USER_SETTINGS = {
+  license:{ template:"ofl/OFL-NotoSansJP.txt", bodyStart:"This Font Software is licensed under", file:(base)=>`OFL-${base}.txt` },
   api:{
     imageRows:["上段：元の字形","下段：編集後の字形"],
     errors:{
@@ -1256,7 +1259,7 @@ const USER_SETTINGS = {
         "remove(text)":"字をリストから外して元に戻す",
         "undo()":"直前の操作を1つ戻す",
         "check(options)":"書き出し前の確認だけを行う",
-        "exportFont({name,nameJa,weights,json,report,tte,chars,sample,data})":"書き出して保存する。data:true で中身を base64 でも返す",
+        "exportFont({name,nameJa,weights,json,report,license,tte,chars,sample,data})":"書き出して保存する。data:true で中身を base64 でも返す",
         "save() / load(project)":"作業データの取得と復元"
       }
     }
@@ -1276,7 +1279,7 @@ const USER_SETTINGS = {
   sfnt:{ maxpNumGlyphs:4, metricCount:34, postNoNames:0x00030000, postHeader:32, perGlyphTables:["hdmx","LTSH","VDMX"], originSample:0x56FD, originRatio:0.88 },
   layout:{ stackMax:860, previewRailMax:1500 },
   ext:{
-    dir:"ext/", index:"ext/index.json", japanese:"ext/ja.json", magic:0x4B4A5831, chunkBits:12, upm:1000, pageSize:120, miniSize:56,
+    dir:"ext/", index:"ext/index.json", japanese:"ext/ja.json", licenses:{noto:"ext/OFL-NotoSansCJK.txt", plan:"ext/OFL-Plangothic.txt"}, magic:0x4B4A5831, chunkBits:12, upm:1000, pageSize:120, miniSize:56,
     family:/Noto ?Sans ?(CJK ?)?JP/i,
     ranges:[[0x3400,0x4DBF],[0x4E00,0x9FFF],[0xF900,0xFAD9],[0x20000,0x3FFFF]],
     weights:[[100,0],[200,0.08],[300,0.16],[400,0.39],[500,0.56],[600,0.67],[700,0.78],[800,0.89],[900,1]],
@@ -1346,6 +1349,9 @@ const USER_SETTINGS = {
     warnBuilt:"このツールで作った字形なので、見本との照合が必要",
     warnNotDone:"旧字体になっていません（元の字形のまま）",
     reportHead:["ファイル","字","コード","区分","元のフォントに収録","日本の漢字","使った字形の元","作り方","旧字体の根拠","確認事項"],
+    licenseSaved:(a)=>`ライセンス文 ${a.join("、")} を保存しました。フォントを渡すときは一緒に渡してください。`,
+    licenseManual:"このフォントのライセンス文は用意できません。フォントの入手元で確認し、配布の条件に従ってください。",
+    licenseFail:"ライセンス文を読み込めませんでした。fonts フォルダの OFL-*.txt を、フォントと一緒に渡してください。",
     reportSaved:(n,c)=>`${n} を保存しました（${c}）。`,
     originCount:(o)=>`収録字 ${o.included}字・補充字 ${o.supplement}字・組立字 ${o.built}字`,
     extGroup:(src,from,to,n)=>`${src==="noto"?"同じデザイン":"遍黒体の字形"}　U+${from}〜${to}（${n.toLocaleString()}字）`,
@@ -3862,12 +3868,12 @@ class App{
   pickFontDir(files){
     const map=new Map();
     for(const f of files||[]){
-      if(!/\.(ttf|ttc|otc|kjx)$/i.test(f.name)&&f.name!=="index.json") continue;
+      if(!/\.(ttf|ttc|otc|kjx|json|txt)$/i.test(f.name)) continue;
       const rel=(f.webkitRelativePath||f.name).split("/").slice(1).join("/")||f.name;
       map.set(rel,f);
     }
     this._dirFiles=map;
-    const fonts=[...map.keys()].filter(k=>!k.startsWith(USER_SETTINGS.ext.dir)).sort();
+    const fonts=[...map.keys()].filter(k=>/\.(ttf|ttc|otc)$/i.test(k)&&!k.startsWith(USER_SETTINGS.ext.dir)).sort();
     this._renderPresets(fonts);
     this.banner("fontBanner","ok",USER_SETTINGS.strings.presetDirPicked(fonts.length));
   }
@@ -3980,7 +3986,7 @@ class App{
     const w=variants.find(x=>same(x.gid)); if(w) return hit(w.gid,H.variant(ch,this._vsLabel(w.vs)),null,"variant-ivs");
     const partCps=r.op==="compose"?[...new Set(r.parts.map(p=>p.cp))]:r.op==="donor-parts"&&r.donorCP!=null?[r.donorCP]:[];
     const start=partCps.length?H.parts(partCps.map(c=>String.fromCodePoint(c))):usedCP!=null?H.replace(String.fromCodePoint(usedCP)):own?H.add:"";
-    const usesPlan=[cp,...partCps,usedCP].some(c=>{ const a=c!=null&&font.added.get(font.cmapMap.get(c)); return a&&a.src==="plan"; });
+    const usesPlan=[cp,...partCps,usedCP,...(r.borrowed||[])].some(c=>{ const a=c!=null&&font.added.get(font.cmapMap.get(c)); return a&&a.src==="plan"; });
     return {...base,key:"built",src:usesPlan?"plan":"",source:"",how:!start?H.manual:r.manual||!partCps.length?H.edited(start):start,basis:"none"};
   }
   reportRows(file,font=this.font,recipes=this.recipes,cps=this.worklist,verified=this._baseVerified(this.fontPath)){
@@ -4000,6 +4006,37 @@ class App{
   _reportCsv(rows){
     const q=v=>`"${String(v).replace(/"/g,'""')}"`, yn=v=>v?"○":"×";
     return "\uFEFF"+[USER_SETTINGS.strings.reportHead,...rows.map(r=>[r.file,r.char,r.code,r.category,yn(r.inBaseFont),yn(r.japanese),r.source,r.method,r.basis,r.checks.join(" / ")])].map(x=>x.map(q).join(",")).join("\r\n")+"\r\n";
+  }
+  _usedExtSources(){
+    const used=new Set(), note=cp=>{ const a=cp!=null&&this.font.added.get(this.font.cmapMap.get(cp)); if(a) used.add(a.src); };
+    for(const gid of this.font.editedGlyphs.keys()){
+      const own=this.font.added.get(gid), r=this.recipes.get(gid)||{};
+      if(own) used.add(own.src);
+      for(const cp of [r.donorCP,r.oldCP,...(r.parts||[]).map(p=>p.cp),...(r.borrowed||[])]) note(cp);
+    }
+    return used;
+  }
+  async _licenseFiles(){
+    const L=USER_SETTINGS.license, read=async path=>new TextDecoder().decode(await this._fetchFontPath(path)), files=[];
+    if(this._baseVerified(this.fontPath)){
+      const name=L.file(this.fontPath.split("/").pop().split("-")[0]);
+      files.push({name,text:await read(this.fontPath.replace(/[^/]+$/,name))});
+    }else{
+      const lic=this.font.licenseInfo();
+      if(lic.kind==="ofl"){
+        const body=await read(L.template), owner=[...new Set(TTFFont.readNameRecords(this.font.dv,this.font.tables["name"].offset).filter(r=>r.nid===0).map(r=>r.str.trim()))];
+        files.push({name:L.file(this._exportBase()),text:owner.join("\n")+"\n\n"+body.slice(body.indexOf(L.bodyStart))});
+      }
+    }
+    for(const src of this._usedExtSources()){ const path=USER_SETTINGS.ext.licenses[src]; if(path) files.push({name:path.split("/").pop(),text:await read(path)}); }
+    return files;
+  }
+  async _exportLicenses(){
+    const S=USER_SETTINGS.strings, say=(cls,text)=>this.$("exportBanner").insertAdjacentHTML("beforeend",`<div class="banner ${cls}">${text}</div>`);
+    let files; try{ files=await this._licenseFiles(); }catch(e){ say("warn",S.licenseFail); return; }
+    for(const f of files) this._downloadBlob(new Blob([f.text],{type:"text/plain;charset=utf-8"}),f.name);
+    if(files.length) say("ok",S.licenseSaved(files.map(f=>f.name)));
+    if(!this._baseVerified(this.fontPath)&&this.font.licenseInfo().kind!=="ofl") say("warn",S.licenseManual);
   }
   _exportReport(rows,stamp){
     const S=USER_SETTINGS.strings, name=this._exportBase()+"-report-"+stamp+".csv", o=this._originCounts();
@@ -4025,7 +4062,7 @@ class App{
   }
   _projectCps(data,extra=[]){
     const cps=[...extra]; for(const k of [...Object.keys(data.glyphs||{}),...Object.keys(data.recipes||{})]) if(k[0]==="u") cps.push(parseInt(k.slice(1),10));
-    for(const r of Object.values(data.recipes||{})) { if(r&&r.donorCP!=null) cps.push(r.donorCP); if(r&&r.parts) for(const p of r.parts) cps.push(p.cp); }
+    for(const r of Object.values(data.recipes||{})) { if(r&&r.donorCP!=null) cps.push(r.donorCP); if(r&&r.parts) for(const p of r.parts) cps.push(p.cp); if(r&&r.borrowed) cps.push(...r.borrowed); }
     return cps;
   }
   _activateAdded(cp){
@@ -4292,7 +4329,7 @@ class App{
     this.editor.selectContourIndices([...Array(add.length)].map((_,i)=>start+i));
     const prev=this.recipes.get(this.targetGid);
     const donorCP=this.donorChar?this.donorChar.codePointAt(0):null;
-    if(prev){ prev.manual=true; } else { this.setRecipe(this.targetGid,{op:"donor-parts", donorCP, idx}); }
+    if(prev){ prev.manual=true; if(donorCP!=null) prev.borrowed=[...new Set([...(prev.borrowed||[]),donorCP])]; } else { this.setRecipe(this.targetGid,{op:"donor-parts", donorCP, idx}); }
     this.editor.draw(); this.commitTarget(); this.historyEnd("copyParts"); this.syncPanels();
   }
   replaceWhole(){
@@ -4438,6 +4475,7 @@ class App{
     this.$("expWithJson").checked=this.exportOpts?this.exportOpts.withJson:true;
     this.$("expWithTte").checked=this.exportOpts?this.exportOpts.withTte:false;
     this.$("expWithReport").checked=this.exportOpts?this.exportOpts.withReport!==false:true;
+    this.$("expWithLicense").checked=this.exportOpts?this.exportOpts.withLicense!==false:true;
     this.$("expWithChars").checked=this.exportOpts?!!this.exportOpts.withChars:false;
     this._resetMetricDiff();
     this._origMetrics={};
@@ -4512,7 +4550,7 @@ class App{
       if(hit.length) blocked=true;
       items.push(on?["ok","元フォントと別の名前にしている（OFLが推奨する改変版の扱い）"]:["warn","元フォントと同じ名前のまま書き出します。改変版は独自名にすることを推奨します。"]);
       items.push(["ok","著作権表示（TTF名0）とライセンス（TTF名13・14）はそのまま残す"]);
-      items.push(["warn","配布するときは OFL のまま配布する（ライセンス文を添付。フォント単体での販売は不可）"]);
+      items.push(["warn","配布するときは OFL のまま配布する（一緒に保存される「ライセンス文（.txt）」を添付。フォント単体での販売は不可）"]);
     } else if(lic.kind==="ipa"){
       const hit=on && /IPA/i.test(en+" "+ja);
       items.push(hit?["ng","派生フォントの名前に「IPA」を含めることはできません。"]:["ok","新しい名前に「IPA」を含めていない"]);
@@ -4710,8 +4748,8 @@ class App{
     if(this.$("expRename").checked && !this._validEnName(this.$("expNewFamily").value)){ this._evalExportWarnings(); this.$("expNewFamily").focus(); return; }
     const info=this._gatherExportInfo();
     this.exportInfo=info;
-    const withJson=this.$("expWithJson").checked, withTte=this.$("expWithTte").checked, withChars=this.$("expWithChars").checked, withReport=this.$("expWithReport").checked;
-    this.exportOpts=Object.assign({},this.exportOpts||{},{withJson,withTte,withChars,withReport,pairBold:this.$("expPairBold").checked,sampleText:this.$("smpText").value,batchKeys:[...(this._batchChecked||[])].filter(k=>k.startsWith("p:"))});
+    const withJson=this.$("expWithJson").checked, withTte=this.$("expWithTte").checked, withChars=this.$("expWithChars").checked, withReport=this.$("expWithReport").checked, withLicense=this.$("expWithLicense").checked;
+    this.exportOpts=Object.assign({},this.exportOpts||{},{withJson,withTte,withChars,withReport,withLicense,pairBold:this.$("expPairBold").checked,sampleText:this.$("smpText").value,batchKeys:[...(this._batchChecked||[])].filter(k=>k.startsWith("p:"))});
     const batch=this._batchSelection(), total=batch.length+1;
     this.$("exportOverlay").classList.remove("show");
     this._exporting=true; this.$("exportBtn").disabled=true; this.savedFiles=[]; this._batchRows=[];
@@ -4728,6 +4766,7 @@ class App{
       if(batch.length) await this._runBatch(info,batch,mainOk);
       this.lastReport=mainOk?[...this.reportRows(mainFile),...this._batchRows]:[];
       if(withReport&&mainOk) this._exportReport(this.lastReport,stamp);
+      if(withLicense&&mainOk) await this._exportLicenses();
     } finally { this._exporting=false; this.$("exportBtn").disabled=!this.font; this._clearProgress(); }
   }
   async _exportProgress(done,total,name){
@@ -4807,7 +4846,7 @@ class App{
     try{
       this.exportInfo=this._gatherExportInfo();
       this.exportOpts=Object.assign({},this.exportOpts||{},{
-        withJson:this.$("expWithJson").checked, withTte:this.$("expWithTte").checked, withChars:this.$("expWithChars").checked, withReport:this.$("expWithReport").checked,
+        withJson:this.$("expWithJson").checked, withTte:this.$("expWithTte").checked, withChars:this.$("expWithChars").checked, withReport:this.$("expWithReport").checked, withLicense:this.$("expWithLicense").checked,
         pairBold:this.$("expPairBold").checked, sampleText:this.$("smpText").value,
         batchKeys:[...(this._batchChecked||[])].filter(k=>k.startsWith("p:"))
       });
@@ -5390,7 +5429,7 @@ class KyujitaiApi{
     if(!app.font.cmapMap.has(cp)) throw new Error(USER_SETTINGS.api.errors.missing(String.fromCodePoint(cp)));
     return cp;
   }
-  _prepare({name,nameJa,weights=[],pairBold=true,json=true,report=true,tte=false,chars=false}={}){
+  _prepare({name,nameJa,weights=[],pairBold=true,json=true,report=true,license=true,tte=false,chars=false}={}){
     const app=this._font(), $=id=>app.$(id), E=USER_SETTINGS.api.errors;
     if(!app.font.editedGlyphs.size) throw new Error(USER_SETTINGS.strings.exportNoEdit);
     app._batchChecked=new Set(); app.openExportModal();
@@ -5404,7 +5443,7 @@ class KyujitaiApi{
       app._batchChecked.add(c.key);
     }
     app._renderBatchList();
-    $("expPairBold").checked=pairBold; $("expWithJson").checked=json; $("expWithReport").checked=report; $("expWithTte").checked=tte; $("expWithChars").checked=chars;
+    $("expPairBold").checked=pairBold; $("expWithJson").checked=json; $("expWithReport").checked=report; $("expWithLicense").checked=license; $("expWithTte").checked=tte; $("expWithChars").checked=chars;
     app._evalExportWarnings();
   }
   _checkResult(){
