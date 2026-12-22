@@ -24,7 +24,7 @@
   --radius:10px; --radius-xs:6px; --radius-l:12px;
   --h-control:32px; --h-head:38px; --topbar-h:48px;
   --mono:ui-monospace,"SFMono-Regular",Consolas,"BIZ UDGothic",monospace;
-  --ui:"Figtree","Noto Sans JP","Hiragino Sans","Yu Gothic UI","Meiryo",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --ui:"Figtree","Noto Sans JP","Hiragino Sans","Yu Gothic UI","Meiryo",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,"kjExt",sans-serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){
@@ -207,6 +207,15 @@ input::placeholder{color:var(--ink-faint);opacity:1}
 
 .pv-mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#fff;color:#000;border:1px solid var(--line-strong)}
 .pv-mini .pv-cell{padding:6px 4px;gap:0;height:92px;overflow:hidden}
+.pv-none{font-size:12px;margin:auto}
+.ext-grid{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}
+.ext-grid .part-item{font-size:12px}
+.ext-grid .part-item canvas{width:56px;height:56px}
+.part-item[aria-pressed="true"]{border-color:var(--edit-line);box-shadow:0 0 0 1px var(--edit-line);background:var(--edit-soft);color:var(--ink);font-weight:700}
+.ext-nav{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px}
+.ext-nav .btn{width:auto;white-space:nowrap}
+.ext-nav select{flex:1;min-width:0}
+.extlink{flex:none;align-self:flex-start;margin-left:0}
 .pv-mini .gl{font-size:48px;line-height:1.25}
 
 .cand-grid{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px}
@@ -602,6 +611,7 @@ a.link:hover{text-decoration:underline}
           <input id="targetInput" placeholder="例：石川啄木" aria-label="旧字体にしたい漢字（複数可）" title="旧字体にしたい漢字を入力します（複数可）。下のリストに並び、先頭の字が開きます。" autocomplete="off">
           <button class="btn accent fit" id="targetLoad">開く</button>
         </div>
+        <button class="linkbtn extlink" id="extOpen">フォントにない漢字を一覧から追加</button>
         <button class="btn donor" id="bulkConvert">旧字体へ一括変換</button>
         <div class="msgs"><div id="targetBanner"></div><div id="bulkBanner"></div></div>
         <div class="edited-list" id="editedList"></div>
@@ -735,6 +745,11 @@ a.link:hover{text-decoration:underline}
             <span class="step"><b>④</b> 書き出す</span>
           </div>
           <p style="margin-top:12px">画面上の番号と同じ順です。編集画面を広く使いたいときは、左上の「たたむ」で左の欄を細くできます（字の切り替えはそのままできます）。③は、右の「旧字体の候補」に目的の字があれば「この字に置換」で完了、なければ「部品を借りる」で部品を足し、中央の画面で位置を合わせます。</p>
+        </div>
+
+        <div class="help-sec">
+          <h3>フォントにない漢字</h3>
+          <p>Noto Sans JP を開いているときは、入っていない漢字も入力して「開く」だけで追加できます（<span class="kbd">U+9109</span> のような番号でも可）。読めない字は「フォントにない漢字を一覧から追加」で字形を見て選べます。同じデザインの字形があるものは、開いている太さに合わせて追加します。それ以外は「遍黒体」（Regular 相当・中国の字形）で追加するので、形を確認してください。</p>
         </div>
 
         <div class="help-sec">
@@ -944,6 +959,27 @@ a.link:hover{text-decoration:underline}
   </div>
 </div>
 
+<!-- ===== MISSING KANJI MODAL ===== -->
+<div class="overlay" id="extOverlay">
+  <div class="modal exp-modal">
+    <div class="exp-head">
+      <h2>フォントにない漢字</h2>
+      <p class="hint" style="margin:2px 0 0">追加したい字を選びます。読めない字や、変換で出せない字もここから選べます。</p>
+      <div class="ext-nav">
+        <select class="preset-select" id="extGroup" aria-label="漢字の範囲"></select>
+        <button class="btn" id="extPrev">前へ</button>
+        <span id="extPageNo"></span>
+        <button class="btn" id="extNext">次へ</button>
+      </div>
+    </div>
+    <div class="exp-body" id="extBody"></div>
+    <div class="exp-foot">
+      <button class="btn ghost" id="extCancel">キャンセル</button>
+      <button class="btn accent" id="extApply">選んだ字を追加</button>
+    </div>
+  </div>
+</div>
+
 <!-- ===== EXPORT PRE-CHECK MODAL ===== -->
 <div class="overlay" id="exportOverlay">
   <div class="modal exp-modal">
@@ -1146,7 +1182,15 @@ a.link:hover{text-decoration:underline}
    CONFIG
 ========================================================================= */
 const USER_SETTINGS = {
+  sfnt:{ maxpNumGlyphs:4, metricCount:34, postNoNames:0x00030000, postHeader:32, perGlyphTables:["hdmx","LTSH","VDMX"], originSample:0x56FD, originRatio:0.88 },
   layout:{ stackMax:860, previewRailMax:1500 },
+  ext:{
+    dir:"ext/", index:"ext/index.json", magic:0x4B4A5831, chunkBits:12, upm:1000, pageSize:120, miniSize:56,
+    family:/Noto ?Sans ?(CJK ?)?JP/i,
+    ranges:[[0x3400,0x4DBF],[0x4E00,0x9FFF],[0xF900,0xFAD9],[0x20000,0x3FFFF]],
+    weights:[[100,0],[200,0.08],[300,0.16],[400,0.39],[500,0.56],[600,0.67],[700,0.78],[800,0.89],[900,1]],
+    planWeight:400
+  },
   strings:{
     noFont:"フォント未読み込み",
     unsupportedCFF:"このフォントはCFF形式(.otf)です。本ツールはTrueType輪郭(.ttf)のみ対応します。フォルダごと「OTFをTTFに変換.bat」にドロップすると、一括でTTFに変換できます。",
@@ -1185,6 +1229,18 @@ const USER_SETTINGS = {
     fontOpen:"変更", fontClose:"閉じる",
     railOpen:"開く", railClose:"たたむ",
     railOpenTip:"左の欄を開きます", railCloseTip:"左の欄をたたんで、編集画面を広げます",
+    extLoading:"このフォントにない字の字形を読み込んでいます…",
+    extAdded:(s)=>`フォントになかった ${s} を、同じデザインの字形で追加しました。`,
+    extAddedPlan:(s)=>`${s} は「遍黒体」の字形で追加しました。中国の字形なので確認してください。`,
+    extBadge:"追加済み",
+    extPlanWeight:"太さは Regular 相当のままです。",
+    extFail:(s)=>`${s} の字形を読み込めませんでした。「起動.bat」から開いているか確認してください。`,
+    extOnlyNoto:"「フォントにない漢字」は、Noto Sans JP を開いているときに使えます。",
+    extFull:"1つのフォントに入れられる字数の上限に達したため、これ以上追加できません。",
+    extGroup:(src,from,to,n)=>`${src==="noto"?"同じデザイン":"遍黒体"}　U+${from}〜${to}（${n.toLocaleString()}字）`,
+    extPage:(a,b)=>`${a} / ${b} ページ`,
+    extApply:(n)=>n?`選んだ字を追加（${n}字）`:"選んだ字を追加",
+    extNone:"なし",
     bulkDone:(n)=>`${n}字を変換しました。`,
     bulkNone:(s)=>`候補なし（右で部品を借りる）：${s}`,
     bulkPick:(s,n)=>`候補を選ぶ（${n}字：${s}）`,
@@ -1328,7 +1384,7 @@ class GlyphCodec{
 class TTFFont{
   constructor(buf){
     this.buf=buf; this.u8=new Uint8Array(buf); this.dv=new DataView(buf);
-    this.tables={}; this.editedGlyphs=new Map();
+    this.tables={}; this.editedGlyphs=new Map(); this.added=new Map();
     this._parse();
   }
   _parse(){
@@ -1348,9 +1404,9 @@ class TTFFont{
   }
   _tblView(tag){ const t=this.tables[tag]; return {dv:this.dv, base:t.offset, len:t.length}; }
   _parseHead(){ const t=this.tables["head"]; this.unitsPerEm=this.dv.getUint16(t.offset+18); this.indexToLocFormat=this.dv.getInt16(t.offset+50); }
-  _parseMaxp(){ const t=this.tables["maxp"]; this.numGlyphs=this.dv.getUint16(t.offset+4); this.maxPoints=this.dv.getUint16(t.offset+6); this.maxContours=this.dv.getUint16(t.offset+8); }
+  _parseMaxp(){ const t=this.tables["maxp"]; this.numGlyphs=this.dv.getUint16(t.offset+4); this.baseNumGlyphs=this.numGlyphs; this.maxPoints=this.dv.getUint16(t.offset+6); this.maxContours=this.dv.getUint16(t.offset+8); }
   _parseHhea(){ const t=this.tables["hhea"]; this.numberOfHMetrics=this.dv.getUint16(t.offset+34); }
-  advanceWidth(gid){ const t=this.tables["hmtx"]; if(!t) return this.unitsPerEm; const idx=Math.min(gid,this.numberOfHMetrics-1); return this.dv.getUint16(t.offset+idx*4); }
+  advanceWidth(gid){ if(this.added.has(gid)) return this.unitsPerEm; const t=this.tables["hmtx"]; if(!t) return this.unitsPerEm; const idx=Math.min(gid,this.numberOfHMetrics-1); return this.dv.getUint16(t.offset+idx*4); }
   _parseLoca(){
     const t=this.tables["loca"]; const n=this.numGlyphs+1; const loca=new Array(n);
     if(this.indexToLocFormat===0){ for(let i=0;i<n;i++) loca[i]=this.dv.getUint16(t.offset+i*2)*2; }
@@ -1507,6 +1563,7 @@ class TTFFont{
   }
   _rawContours(gid, depth){
     if(depth>6) return [];
+    if(this.added.has(gid)) return this._clone(this.added.get(gid).contours);
     const rs=this.loca[gid], re=this.loca[gid+1];
     if(re<=rs) return [];
     const start=this.glyfOffset+rs, end=this.glyfOffset+re;
@@ -1539,6 +1596,12 @@ class TTFFont{
 
   setEdited(gid, contours){ this.editedGlyphs.set(gid, this._round(contours)); this.editVersion=(this.editVersion||0)+1; }
   clearEdited(gid){ this.editedGlyphs.delete(gid); this.editVersion=(this.editVersion||0)+1; }
+  addGlyph(cp,contours){
+    if(this.numGlyphs>=0xffff) return -1;
+    const gid=this.numGlyphs++;
+    this.added.set(gid,{cp,contours:this._round(contours)}); this.cmapMap.set(cp,gid);
+    return gid;
+  }
   _round(cs){ return cs.map(c=>c.map(p=>({x:Math.round(p.x),y:Math.round(p.y),on:!!p.on}))); }
 
   /* ---- TTC（フォントコレクション）: 1書体を単体TTFとして取り出す ---- */
@@ -1674,6 +1737,7 @@ class TTFFont{
         if(enc.nPoints>editMaxPts) editMaxPts=enc.nPoints;
         if(enc.nContours>editMaxContours) editMaxContours=enc.nContours;
       } else {
+        if(this.added.has(g)){ glyphBytes[g]=new Uint8Array(0); continue; }
         const s=this.glyfOffset+this.loca[g], e=this.glyfOffset+this.loca[g+1];
         glyphBytes[g]=this.u8.slice(s,e);
       }
@@ -1704,6 +1768,7 @@ class TTFFont{
       out[tag]=this.u8.slice(t.offset,t.offset+t.length);
     }
     out["glyf"]=glyf; out["loca"]=loca; out["head"]=head; out["maxp"]=maxp;
+    if(this.added.size) this._extendTables(out);
 
     if(this.infoOverrides) this._applyInfoOverrides(out);
     if(this.renameTo && out["name"]){
@@ -1715,6 +1780,89 @@ class TTFFont{
     if(this.dropBitmaps){ for(const tag of ["EBDT","EBLC","EBSC","bdat","bloc"]) delete out[tag]; }
 
     return this._assemble(out);
+  }
+  // ADDED GLYPHS
+  _extendTables(out){
+    const F=USER_SETTINGS.sfnt, view=u8=>new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
+    view(out["maxp"]).setUint16(F.maxpNumGlyphs,this.numGlyphs);
+    const box=new Map();
+    for(const gid of this.added.keys()){
+      let xMin=Infinity,yMax=-Infinity;
+      for(const c of this.editedGlyphs.get(gid)||[]) for(const p of c){ xMin=Math.min(xMin,p.x); yMax=Math.max(yMax,p.y); }
+      box.set(gid,xMin===Infinity?{xMin:0,yMax:0}:{xMin,yMax});
+    }
+    this._extendMetrics(out,"hmtx","hhea",gid=>box.get(gid).xMin);
+    if(out["vmtx"]&&out["vhea"]){ const top=this._verticalOrigin(); this._extendMetrics(out,"vmtx","vhea",gid=>top-box.get(gid).yMax); }
+    if(out["post"]&&view(out["post"]).getUint32(0)!==F.postNoNames){ const p=out["post"].slice(0,F.postHeader); view(p).setUint32(0,F.postNoNames); out["post"]=p; }
+    for(const tag of F.perGlyphTables) delete out[tag];
+    const pairs=[...this.added].filter(([gid])=>(this.editedGlyphs.get(gid)||[]).length).map(([gid,a])=>[a.cp,gid]);
+    if(pairs.length) out["cmap"]=this._extendCmap(out["cmap"],pairs);
+  }
+  _verticalOrigin(){
+    const F=USER_SETTINGS.sfnt, gid=this.cmapMap.get(F.originSample), v=this.tables["vmtx"], n=this.dv.getUint16(this.tables["vhea"].offset+F.metricCount);
+    if(gid==null||gid>=n) return Math.round(this.unitsPerEm*F.originRatio);
+    const yMax=this.dv.getInt16(this.glyfOffset+this.loca[gid]+8);
+    return this.dv.getInt16(v.offset+gid*4+2)+yMax;
+  }
+  _extendMetrics(out,mtx,hea,bearing){
+    const F=USER_SETTINGS.sfnt, src=new DataView(out[mtx].buffer,out[mtx].byteOffset,out[mtx].byteLength);
+    const hv=new DataView(out[hea].buffer,out[hea].byteOffset,out[hea].byteLength), n=hv.getUint16(F.metricCount);
+    const u8=new Uint8Array(this.numGlyphs*4), dv=new DataView(u8.buffer);
+    for(let g=0;g<this.numGlyphs;g++){
+      if(this.added.has(g)){ dv.setUint16(g*4,this.unitsPerEm); dv.setInt16(g*4+2,bearing(g)); continue; }
+      dv.setUint16(g*4,src.getUint16(Math.min(g,n-1)*4));
+      dv.setInt16(g*4+2,src.getInt16(g<n?g*4+2:n*4+(g-n)*2));
+    }
+    hv.setUint16(F.metricCount,this.numGlyphs); out[mtx]=u8;
+  }
+  _extendCmap(src,pairs){
+    const dv=new DataView(src.buffer,src.byteOffset,src.byteLength), map=new Map(this.cmapMap);
+    for(const {cp} of this.added.values()) map.delete(cp);
+    for(const [cp,gid] of pairs) map.set(cp,gid);
+    const all=[...map].sort((a,b)=>a[0]-b[0]), full=TTFFont._cmap12(all), bmp=TTFFont._cmap4(all.filter(([cp])=>cp<0xffff));
+    const recs=[], blobs=[], byOffset=new Map();
+    const put=blob=>{ let i=blobs.indexOf(blob); if(i<0) i=blobs.push(blob)-1; return i; };
+    for(let i=0;i<dv.getUint16(2);i++){
+      const pid=dv.getUint16(4+i*8), eid=dv.getUint16(6+i*8), off=dv.getUint32(8+i*8), fmt=dv.getUint16(off);
+      if(!byOffset.has(off)){
+        const len=fmt>=8?dv.getUint32(off+(fmt===14?2:4)):dv.getUint16(off+2);
+        byOffset.set(off,fmt===12?full:fmt===4&&bmp?bmp:src.slice(off,off+len));
+      }
+      recs.push([pid,eid,put(byOffset.get(off))]);
+    }
+    if(!blobs.includes(full)) recs.push([3,10,put(full)]);
+    recs.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+    const pos=[]; let p=4+recs.length*8; for(const b of blobs){ pos.push(p); p+=(b.length+3)&~3; }
+    const u8=new Uint8Array(p), o=new DataView(u8.buffer); o.setUint16(2,recs.length);
+    recs.forEach(([pid,eid,i],k)=>{ o.setUint16(4+k*8,pid); o.setUint16(6+k*8,eid); o.setUint32(8+k*8,pos[i]); });
+    blobs.forEach((b,i)=>u8.set(b,pos[i]));
+    return u8;
+  }
+  static _cmap12(all){
+    const groups=[];
+    for(const [cp,gid] of all){ const g=groups[groups.length-1]; if(g&&cp===g[1]+1&&gid===g[2]+cp-g[0]) g[1]=cp; else groups.push([cp,cp,gid]); }
+    const u8=new Uint8Array(16+groups.length*12), dv=new DataView(u8.buffer);
+    dv.setUint16(0,12); dv.setUint32(4,u8.length); dv.setUint32(12,groups.length);
+    groups.forEach((g,i)=>g.forEach((v,k)=>dv.setUint32(16+i*12+k*4,v)));
+    return u8;
+  }
+  static _cmap4(all){
+    const segs=[];
+    for(const [cp,gid] of all){ const s=segs[segs.length-1]; if(s&&cp===s.end+1){ s.end=cp; s.gids.push(gid); } else segs.push({start:cp,end:cp,gids:[gid]}); }
+    segs.push({start:0xffff,end:0xffff,gids:[0]});
+    for(const s of segs) s.linear=s.gids.every((g,i)=>g===s.gids[0]+i);
+    const n=segs.length, size=16+n*8+segs.reduce((a,s)=>a+(s.linear?0:s.gids.length*2),0);
+    if(size>0xffff) return null;
+    const u8=new Uint8Array(size), dv=new DataView(u8.buffer), log=Math.floor(Math.log2(n)), range=2*Math.pow(2,log);
+    [4,size,0,n*2,range,log,n*2-range].forEach((v,i)=>dv.setUint16(i*2,v));
+    let arr=16+n*8;
+    segs.forEach((s,i)=>{
+      const ro=16+n*6+i*2;
+      dv.setUint16(14+i*2,s.end); dv.setUint16(16+n*2+i*2,s.start);
+      dv.setUint16(16+n*4+i*2,s.linear?(s.start===0xffff?1:(s.gids[0]-s.start)&0xffff):0);
+      if(!s.linear){ dv.setUint16(ro,arr-ro); for(const g of s.gids){ dv.setUint16(arr,g); arr+=2; } }
+    });
+    return u8;
   }
   _applyInfoOverrides(out){
     const ov=this.infoOverrides, os2=out["OS/2"];
@@ -1775,6 +1923,47 @@ class TTFFont{
     for(let i=0;i<padded;i+=4){ const b0=i<u8.length?u8[i]:0,b1=i+1<u8.length?u8[i+1]:0,b2=i+2<u8.length?u8[i+2]:0,b3=i+3<u8.length?u8[i+3]:0; sum=(sum+(((b0<<24)|(b1<<16)|(b2<<8)|b3)>>>0))>>>0; } return sum>>>0; }
   _checksumBuffer(u8){ let sum=0; const n=u8.length; for(let i=0;i<n;i+=4){ const b0=u8[i]||0,b1=u8[i+1]||0,b2=u8[i+2]||0,b3=u8[i+3]||0; sum=(sum+(((b0<<24)|(b1<<16)|(b2<<8)|b3)>>>0))>>>0; } return sum>>>0; }
 }
+// ===== EXT GLYPHS =====
+class ExtGlyphs{
+  constructor(fetchFile){ this.fetchFile=fetchFile; this.chunks=new Map(); }
+  static isKanji(cp){ return USER_SETTINGS.ext.ranges.some(([a,b])=>cp>=a&&cp<=b); }
+  static supports(font){
+    if(font.extOk==null){ const i=font.readFontInfo(); font.extOk=!font.isVariable&&USER_SETTINGS.ext.family.test(i.family||""); font.extWeight=i.usWeightClass||USER_SETTINGS.ext.planWeight; }
+    return font.extOk;
+  }
+  static ratio(weight){
+    const w=USER_SETTINGS.ext.weights; let i=w.findIndex(x=>x[0]>=weight);
+    if(i<0) return w[w.length-1][1]; if(i===0) return w[0][1];
+    const [a,ta]=w[i-1],[b,tb]=w[i]; return ta+(tb-ta)*(weight-a)/(b-a);
+  }
+  async index(){ if(!this._index) this._index=JSON.parse(new TextDecoder().decode(await this.fetchFile(USER_SETTINGS.ext.index))); return this._index; }
+  async chunk(src,key){
+    const id=src+"-"+key;
+    if(!this.chunks.has(id)){
+      const dv=new DataView(await this.fetchFile(USER_SETTINGS.ext.dir+id+".kjx"));
+      if(dv.getUint32(0)!==USER_SETTINGS.ext.magic) throw new Error("ext format");
+      const n=dv.getUint16(4), map=new Map();
+      for(let i=0;i<n;i++) map.set(dv.getUint32(8+i*8),8+n*8+dv.getUint32(12+i*8));
+      this.chunks.set(id,{dv,map,masters:dv.getUint16(6)});
+    }
+    return this.chunks.get(id);
+  }
+  async find(cp){
+    const index=await this.index(), key=(cp>>USER_SETTINGS.ext.chunkBits).toString(16).padStart(2,"0");
+    for(const src of ["noto","plan"]){
+      if(!index[src][key]) continue;
+      const c=await this.chunk(src,key); if(c.map.has(cp)) return {src,chunk:c};
+    }
+    return null;
+  }
+  contours(chunk,cp,font){
+    const {dv,map,masters}=chunk, k=font.unitsPerEm/USER_SETTINGS.ext.upm, sets=[]; let o=map.get(cp);
+    for(let i=0;i<masters;i++){ const len=dv.getUint16(o); sets.push(GlyphCodec.decodeSimple(dv,o+2,len)); o+=2+len; }
+    const [a,b=a]=sets, t=ExtGlyphs.ratio(font.extWeight);
+    return a.map((c,ci)=>c.map((p,pi)=>{ const q=b[ci][pi]; return {x:Math.round((p.x+(q.x-p.x)*t)*k),y:Math.round((p.y+(q.y-p.y)*t)*k),on:p.on}; }));
+  }
+}
+
 TTFFont.NEW_TO_OLD=(function(){ const s="国國学學体體気氣数數桜櫻医醫円圓声聲売賣広廣従從戦戰検檢権權残殘沢澤浜濱発發県縣真眞経經続續総總観觀読讀豊豐転轉軽輕鉄鐵関關険險雑雜静靜駅驛験驗髪髮黒黑歯齒竜龍仏佛会會伝傳価價剣劍労勞勧勸参參号號営營図圖団團圧壓変變実實対對専專将將属屬庁廳応應悪惡払拂拡擴断斷旧舊昼晝暦曆様樣歴歷毎每浅淺済濟温溫湾灣満滿灯燈点點焼燒状狀独獨獣獸礼禮禅禪称稱穂穗窃竊絵繪継繼縦縱繊纖聴聽胆膽脳腦臓臟舎舍芸藝荘莊薬藥虚虛虫蟲蛍螢装裝覧覽触觸訳譯証證譲讓辞辭郷鄉酔醉釈釋銭錢録錄隠隱霊靈頼賴顕顯騒騷駆驅麦麥黄黃齢齡廃廢弾彈径徑恵惠戸戶捜搜摂攝暁曉曽曾楼樓歓歡殻殼浄淨渇渴渋澀滝瀧炉爐犠犧猟獵畳疊秘祕穏穩縄繩缶罐翻飜茎莖蚕蠶覇霸誉譽謡謠践踐鋳鑄鎮鎭陥陷鶏鷄寿壽巻卷帯帶帰歸拝拜掲揭揺搖横橫楽樂蔵藏斎齋賛贊双雙壊壞壮壯囲圍桟棧湿濕争爭党黨条條乱亂徳德弥彌万萬亜亞斉齊児兒徴徵与與挙擧覚覺献獻収收単單択擇拠據亀龜尽盡巌巖圏圈塩鹽勲勳勅敕画畫両兩並竝乗乘仮假余餘併倂倹儉偽僞内內冊册写寫処處剤劑剰剩励勵効效区區即卽叙敍台臺嘱囑尭堯堕墮塁壘増增壌壤壱壹奥奧奨奬姫姬婿壻嬢孃宝寶寛寬寝寢当當尚尙巣巢厳嚴届屆岳嶽峡峽弐貳彦彥恒恆悩惱恋戀悦悅惨慘慎愼懐懷戯戲戻戾抜拔担擔挟挾挿插撃擊教敎晋晉晩晚来來枢樞栄榮概槪欠缺欧歐歩步殴毆没沒涙淚渉涉渓溪清淸滞滯潜潛瀬瀨為爲狭狹瑶瑤瓶甁産產痴癡盗盜研硏砕碎禄祿税稅稲稻穣穰粋粹糸絲緒緖緑綠縁緣聡聰粛肅脱脫舗舖艶艷薫薰蛮蠻衛衞褒襃辺邊逓遞遥遙遅遲郎郞醸釀鉱鑛鋭銳錬鍊闘鬪随隨隣鄰隷隸青靑顔顏飲飮餅餠髄髓黙默告吿屡屢亘亙刃刄呉吳回囘妊姙娯娛強强携攜歳歲糾糺絶絕萌萠説說祷禱鎌鐮閲閱麺麵祢禰"; const m={}; for(let i=0;i+1<s.length;i+=2){ m[s.charCodeAt(i)]=s.charCodeAt(i+1); } return m; })();
 TTFFont.NEW_TO_OLD_MULTI=(function(){ const map={"弁":["辨","瓣","辯"],"台":["臺","颱"],"余":["餘"],"予":["豫"],"渋":["澁","澀"],"郷":["鄕"]}; const out={}; for(const k in map){ out[k.codePointAt(0)]=map[k].map(c=>c.codePointAt(0)); } return out; })();
 
@@ -2920,7 +3109,7 @@ class App{
     this.$("partsBtn").onclick=()=>this.openParts();
     this.$("partsClose").onclick=()=>this.$("partsOverlay").classList.remove("show");
     this.$("helpOverlay").querySelectorAll(".help-tab").forEach(b=>{ b.onclick=()=>this.switchHelpTab(b.dataset.tab); });
-    for(const id of ["helpOverlay","partsOverlay","exportOverlay","pickOverlay"]){ const ov=this.$(id); ov.addEventListener("click",e=>{ if(e.target===ov) ov.classList.remove("show"); }); }
+    for(const id of ["helpOverlay","partsOverlay","exportOverlay","pickOverlay","extOverlay"]){ const ov=this.$(id); ov.addEventListener("click",e=>{ if(e.target===ov) ov.classList.remove("show"); }); }
     this.$("btnGuide").onclick=()=>this.toggleGuide();
     this.$("btnUndo").onclick=()=>this.history.doUndo();
     this.$("btnRedo").onclick=()=>this.history.doRedo();
@@ -2940,6 +3129,13 @@ class App{
     this.$("projReuse").onclick=()=>this.$("reuseInput").click();
     this.$("reuseInput").onchange=(e)=>{ if(e.target.files[0]) this.reuseProject(e.target.files[0]); };
     this.$("bulkConvert").onclick=()=>this.bulkConvert();
+    this.ext=new ExtGlyphs(path=>this._fetchFontPath(path));
+    this.$("extOpen").onclick=()=>this.openExtBrowser();
+    this.$("extGroup").onchange=()=>{ this._extPage=0; this._renderExt(); };
+    this.$("extPrev").onclick=()=>{ this._extPage--; this._renderExt(); };
+    this.$("extNext").onclick=()=>{ this._extPage++; this._renderExt(); };
+    this.$("extCancel").onclick=()=>this.$("extOverlay").classList.remove("show");
+    this.$("extApply").onclick=()=>{ this.$("extOverlay").classList.remove("show"); this.openTarget([...this._extSel].map(cp=>String.fromCodePoint(cp)).join("")); };
     this.setRail(false);
     this.$("railToggle").onclick=()=>this.setRail(!this._isRail());
     this.$("pickCancel").onclick=()=>this.$("pickOverlay").classList.remove("show");
@@ -3379,6 +3575,9 @@ class App{
         let out; try{ out=f.export(); } finally { [f.renameTo,f.dropBitmaps,f.infoOverrides]=keep; }
         const fam="kjEdit_"+(++P.seq); const ff=new FontFace(fam,out.buffer.slice(out.byteOffset,out.byteOffset+out.byteLength));
         await ff.load(); document.fonts.add(ff);
+        if(P.extFace) document.fonts.delete(P.extFace);
+        P.extFace=f.added.size?new FontFace("kjExt",out.buffer.slice(out.byteOffset,out.byteOffset+out.byteLength)):null;
+        if(P.extFace){ await P.extFace.load(); document.fonts.add(P.extFace); }
         const old=P.editFace; P.editFace=ff; P.editFamily=fam; P.version=ver;
         if(old) document.fonts.delete(old);
         this.$("pvStatus").textContent="";
@@ -3410,8 +3609,10 @@ class App{
     const cmpLabel=cmpOpt?cmpOpt.textContent:"比較";
     const esc=v=>v.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
     const chars=this._previewChars();
+    const lacks=!!this.font&&this.font.added.has(this.targetGid);
     const cell=(label,fam,style)=>`<div class="pv-cell"><span class="lb" title="${esc(label)}">${esc(label)}</span><span class="gl" style="font-family:${fam};${style}">${esc(ch)||"—"}</span></div>`;
-    const cells=(style)=>cell("編集前",P.origFamily?`'${P.origFamily}'`:"sans-serif",style)+cell("編集後",P.editFamily?`'${P.editFamily}'`:"sans-serif",style)+cell(cmpLabel,cmpFam.replace(/"/g,"'"),style);
+    const none=`<div class="pv-cell"><span class="lb">編集前</span><span class="pv-none">${USER_SETTINGS.strings.extNone}</span></div>`;
+    const cells=(style)=>(lacks?none:cell("編集前",P.origFamily?`'${P.origFamily}'`:"sans-serif",style))+cell("編集後",P.editFamily?`'${P.editFamily}'`:"sans-serif",style)+cell(cmpLabel,cmpFam.replace(/"/g,"'"),style);
     mini.innerHTML=cells("");
     if(!this.font){ box.innerHTML=`<div class="pv-line">フォントを読み込むと、ここに実際の表示が出ます。</div>`; return; }
     box.innerHTML = `${cells(st)}
@@ -3513,13 +3714,14 @@ class App{
   pickFontDir(files){
     const map=new Map();
     for(const f of files||[]){
-      if(!/\.(ttf|ttc|otc)$/i.test(f.name)) continue;
+      if(!/\.(ttf|ttc|otc|kjx)$/i.test(f.name)&&f.name!=="index.json") continue;
       const rel=(f.webkitRelativePath||f.name).split("/").slice(1).join("/")||f.name;
       map.set(rel,f);
     }
     this._dirFiles=map;
-    this._renderPresets([...map.keys()].sort());
-    this.banner("fontBanner","ok",USER_SETTINGS.strings.presetDirPicked(map.size));
+    const fonts=[...map.keys()].filter(k=>!k.startsWith(USER_SETTINGS.ext.dir)).sort();
+    this._renderPresets(fonts);
+    this.banner("fontBanner","ok",USER_SETTINGS.strings.presetDirPicked(fonts.length));
   }
   async loadPreset(path){
     const d=FONT_CATALOG.describe(path);
@@ -3606,9 +3808,77 @@ class App{
       this.banner("fontBanner","err", map[err&&err.code] || S.parseFail);
     }
   }
-  openTarget(text){
+  // CHARACTERS MISSING FROM THE FONT
+  async _ensureExt(font,cps){
+    const got={noto:[],plan:[],fail:[],full:false};
+    if(!ExtGlyphs.supports(font)) return got;
+    for(const cp of new Set(cps)){
+      if(font.cmapMap.has(cp)||!ExtGlyphs.isKanji(cp)) continue;
+      try{
+        const hit=await this.ext.find(cp);
+        if(!hit||font.cmapMap.has(cp)) continue;
+        if(font.addGlyph(cp,this.ext.contours(hit.chunk,cp,font))<0){ got.full=true; break; }
+        got[hit.src].push(cp);
+      }catch(e){ got.fail.push(cp); }
+    }
+    return got;
+  }
+  _projectCps(data,extra=[]){
+    const cps=[...extra]; for(const k of [...Object.keys(data.glyphs||{}),...Object.keys(data.recipes||{})]) if(k[0]==="u") cps.push(parseInt(k.slice(1),10));
+    for(const r of Object.values(data.recipes||{})) if(r&&r.donorCP!=null) cps.push(r.donorCP);
+    return cps;
+  }
+  _activateAdded(cp){
+    const gid=this.font.cmapMap.get(cp);
+    if(!this.font.added.has(gid)||this.font.editedGlyphs.has(gid)) return;
+    this.font.setEdited(gid,this.font._rawContours(gid,0)); this.setRecipe(gid,{op:"ext"});
+  }
+  async _openWithExt(raw,text){
+    const S=USER_SETTINGS.strings, font=this.font;
+    this.banner("targetBanner","ok",S.extLoading);
+    const got=await this._ensureExt(font,[...raw].map(c=>c.codePointAt(0)));
+    if(font!==this.font) return;
+    const names=a=>a.slice(0,6).map(cp=>String.fromCodePoint(cp)).join("・")+(a.length>6?` ほか${a.length-6}字`:"");
+    const notes=[got.noto.length?S.extAdded(names(got.noto)):"", got.plan.length?S.extAddedPlan(names(got.plan))+(font.extWeight!==USER_SETTINGS.ext.planWeight?S.extPlanWeight:""):"", got.fail.length?S.extFail(names(got.fail)):"", got.full?S.extFull:""].filter(Boolean);
+    this.openTarget(raw,{notes,warn:got.plan.length>0||got.fail.length>0||got.full});
+    if(!text) this.$("targetInput").value="";
+  }
+  async openExtBrowser(){
+    const S=USER_SETTINGS.strings;
+    if(!this.font){ this.banner("targetBanner","warn",S.needFontFirst); return; }
+    if(!ExtGlyphs.supports(this.font)){ this.banner("targetBanner","warn",S.extOnlyNoto); return; }
+    let index; try{ index=await this.ext.index(); }catch(e){ this.banner("targetBanner","err",S.extFail("一覧")); return; }
+    const bits=USER_SETTINGS.ext.chunkBits, hex=v=>v.toString(16).toUpperCase();
+    this.$("extGroup").innerHTML=["noto","plan"].map(src=>Object.keys(index[src]).sort().map(key=>{ const a=parseInt(key,16)<<bits; return `<option value="${src}-${key}">${S.extGroup(src,hex(a),hex(a+(1<<bits)-1),index[src][key])}</option>`; }).join("")).join("");
+    this._extSel=new Set(); this._extPage=0;
+    this.$("extOverlay").classList.add("show");
+    await this._renderExt();
+  }
+  async _renderExt(){
+    const S=USER_SETTINGS.strings, E=USER_SETTINGS.ext, [src,key]=this.$("extGroup").value.split("-"), body=this.$("extBody");
+    let chunk; try{ chunk=await this.ext.chunk(src,key); }catch(e){ body.innerHTML=`<p class="hint">${S.extFail("一覧")}</p>`; return; }
+    if(this.$("extGroup").value!==src+"-"+key) return;
+    const cps=[...chunk.map.keys()], pages=Math.ceil(cps.length/E.pageSize);
+    this._extPage=Math.max(0,Math.min(pages-1,this._extPage));
+    body.innerHTML=""; const grid=document.createElement("div"); grid.className="parts-grid ext-grid"; body.appendChild(grid);
+    for(const cp of cps.slice(this._extPage*E.pageSize,(this._extPage+1)*E.pageSize)){
+      const it=document.createElement("button"), cv=document.createElement("canvas"), lab=document.createElement("span"), on=()=>this._extSel.has(cp);
+      const sync=()=>{ it.setAttribute("aria-pressed",String(on())); lab.textContent=(on()?"✓ ":"")+cp.toString(16).toUpperCase(); };
+      it.className="part-item"; it.append(cv,lab); sync();
+      it.onclick=()=>{ if(on()) this._extSel.delete(cp); else this._extSel.add(cp); sync(); this._syncExt(); };
+      grid.appendChild(it); this.drawGlyphMini(cv,this.ext.contours(chunk,cp,this.font),E.miniSize);
+    }
+    body.scrollTop=0;
+    this.$("extPageNo").textContent=S.extPage(this._extPage+1,pages);
+    this.$("extPrev").disabled=this._extPage===0; this.$("extNext").disabled=this._extPage>=pages-1;
+    this._syncExt();
+  }
+  _syncExt(){ const n=this._extSel.size; this.$("extApply").textContent=USER_SETTINGS.strings.extApply(n); this.$("extApply").disabled=!n; }
+
+  openTarget(text,ext=null){
     if(!this.font){ this.banner("targetBanner","warn",USER_SETTINGS.strings.needFontFirst); return; }
-    const raw=text||this.$("targetInput").value; if(!raw) return;
+    const raw=(text||this.$("targetInput").value).replace(/U\+([0-9A-F]{4,5})/gi,(m,h)=>String.fromCodePoint(parseInt(h,16))); if(!raw) return;
+    if(!ext && ExtGlyphs.supports(this.font) && [...raw].some(c=>{ const cp=c.codePointAt(0); return ExtGlyphs.isKanji(cp)&&!this.font.cmapMap.has(cp); })) return this._openWithExt(raw,text);
     const prevChar=this.targetChar, before=this.worklist.length;
     this.banner("bulkBanner",null);
     const cps=[]; const seen=new Set(); const missing=[];
@@ -3621,12 +3891,12 @@ class App{
       if(seen.has(cp)) continue; seen.add(cp); cps.push(cp);
     }
     if(!cps.length){ this.banner("targetBanner","err", missing.length?`未収録: ${missing.join("")}`:USER_SETTINGS.strings.charMissing(raw)); return; }
-    for(const cp of cps) this.addToWorklist(cp);
+    for(const cp of cps){ this.addToWorklist(cp); this._activateAdded(cp); }
     const cp0=cps[0]; const ch0=String.fromCodePoint(cp0); const gid=this.font.cmapMap.get(cp0);
     this.targetChar=ch0; this.targetGid=gid;
     const S=USER_SETTINGS.strings, added=this.worklist.length-before;
-    const msg=[added>1?S.added(added):"", missing.length?S.notIncluded(missing.join("")):""].filter(Boolean).join(" ");
-    this.banner("targetBanner",msg?(missing.length?"warn":"ok"):null,msg);
+    const msg=[added>1&&!ext?S.added(added):"", missing.length?S.notIncluded(missing.join("")):"",...(ext?ext.notes:[])].filter(Boolean).join("<br>");
+    this.banner("targetBanner",msg?(missing.length||(ext&&ext.warn)?"warn":"ok"):null,msg);
     const contours=this.font.glyphContours(gid); const orig=this.font._rawContours(gid,0);
     this.editor.setGlyph(contours, orig, this.font.advanceWidth(gid), this.font.unitsPerEm);
     this.setTool("select"); const nCand=this.updateCandidates(); if(ch0!==prevChar) this.setFixTab(nCand?"cand":"parts");
@@ -3737,10 +4007,12 @@ class App{
     if(!body.children.length){ body.innerHTML=`<p class="hint">このフォントには収録されている部品候補が見つかりませんでした。</p>`; }
     this.$("partsOverlay").classList.add("show");
   }
-  openDonor(){
+  async openDonor(){
     if(!this.font){ this.banner("targetBanner","warn",USER_SETTINGS.strings.needFontFirst); return; }
     const raw=this.$("donorInput").value; if(!raw) return;
-    const ch=[...raw][0];
+    const ch=[...raw][0], font=this.font;
+    await this._ensureExt(font,[ch.codePointAt(0)]);
+    if(font!==this.font) return;
     const gid=this.font.glyphIdForChar(ch);
     if(gid===0){ this.$("donorContours").innerHTML=`<div class="empty">${USER_SETTINGS.strings.donorMissing(ch)}</div>`; return; }
     this.donorChar=ch; this.donorGid=gid;
@@ -3845,7 +4117,7 @@ class App{
       const edited=gid!=null && this.font.editedGlyphs.has(gid);
       const uni="U+"+cp.toString(16).toUpperCase().padStart(4,"0");
       const item=document.createElement("div"); item.className="item"+(edited?"":" todo")+(gid===this.targetGid?" active":"");
-      item.innerHTML=`<div class="ch">${ch}</div><div class="meta">${uni}${gid===this.targetGid?" ・表示中":""}<br><span class="badge ${edited?"done":"todo"}">${edited?"編集済み":"未編集"}</span></div><button class="rm" title="リストから削除" aria-label="「${ch}」をリストから削除">✕</button>`;
+      item.innerHTML=`<div class="ch">${ch}</div><div class="meta">${uni}${gid===this.targetGid?" ・表示中":""}<br><span class="badge ${edited?"done":"todo"}">${edited?((this.recipes.get(gid)||{}).op==="ext"&&!this.recipes.get(gid).manual?S.extBadge:"編集済み"):"未編集"}</span></div><button class="rm" title="リストから削除" aria-label="「${ch}」をリストから削除">✕</button>`;
       item.onclick=()=>this.openTarget(ch);
       item.querySelector(".rm").onclick=(ev)=>{ ev.stopPropagation();
         this.worklist=this.worklist.filter(x=>x!==cp);
@@ -4332,7 +4604,7 @@ class App{
         try{
           const bbuf=await this._fetchFontPath(bp);
           baseBold=new Uint8Array(bbuf.slice(0));
-          if(ctx.pair){ const r=this._buildWeightFont(bbuf,bp.split("/").pop(),info,ctx); if(!r.err) editBold=r.out; else notes.push("書き出し後の Bold："+r.err); }
+          if(ctx.pair){ const r=await this._buildWeightFont(bbuf,bp.split("/").pop(),info,ctx); if(!r.err) editBold=r.out; else notes.push("書き出し後の Bold："+r.err); }
           else notes.push("書き出し後の太字は擬似太字です（「Bold は同じフォント名の太字として組にする」がOFFのため）");
         }catch(e){ notes.push("Bold のフォントを読み込めなかったため、太字は擬似太字です"); }
       } else notes.push("太字は擬似太字（Word / PowerPoint の自動太字）です");
@@ -4379,10 +4651,11 @@ class App{
     return {data:this._projectData(), baseEn:strip(baseEn), baseJa:strip(baseJa), pair:this.$("expPairBold").checked && !mainSub && !info.isBold};
   }
   /** 別の太さのフォントに編集記録を再生し、同じ書き出し設定で TTF を作る。失敗時は {err} */
-  _buildWeightFont(buf,label,info,ctx){
+  async _buildWeightFont(buf,label,info,ctx){
     if(TTFFont.isCollection(buf)) return {err:"TTC は一括書き出しに未対応です（個別に開いて書き出してください）"};
     const f=new TTFFont(buf);
     if(f.licenseInfo().level==="ng") return {err:"利用規約で改変できないフォントのため書き出しません"};
+    await this._ensureExt(f,this._projectCps(ctx.data));
     const {results,review}=this._replayRecipes(f,ctx.data,{partial:false});
     const done=results.filter(r=>r.clean).length;
     if(!done) return {err:"自動で再現できる字がありませんでした"};
@@ -4423,7 +4696,7 @@ class App{
       await this._exportProgress(++n,items.length+1,label);
       try{
         const buf=it.file?await it.file.arrayBuffer():await this._fetchFontPath(it.path);
-        const r=this._buildWeightFont(buf,label,info,ctx);
+        const r=await this._buildWeightFont(buf,label,info,ctx);
         if(r.err){ failed++; notes.push(`${label}：${r.err}`); continue; }
         this._downloadBlob(new Blob([r.out],{type:"font/ttf"}),r.outName);
         await new Promise(res=>setTimeout(res,400));
@@ -4595,7 +4868,7 @@ class App{
   }
   async _autosaveNow(){
     if(!this.$("autosaveToggle").checked || !this.font || this._asBusy || this._restoring) return;
-    const fontSig=this.fontName+"|"+this.font.numGlyphs+"|"+(this.fontBuf?this.fontBuf.byteLength:0);
+    const fontSig=this.fontName+"|"+this.font.baseNumGlyphs+"|"+(this.fontBuf?this.fontBuf.byteLength:0);
     const sig=fontSig+"|"+(this.font.editVersion||0)+"|"+this.worklist.join(",")+"|"+this.recipes.size+"|"+this.targetChar+"|"+JSON.stringify([this.exportInfo,this.exportOpts]);
     if(sig===this._asSig) return;
     this._asBusy=true;
@@ -4619,6 +4892,7 @@ class App{
       if(!this.font) return;
       let applied=0;
       if(work && work.fontSig===font.fontSig){
+        await this._ensureExt(this.font,this._projectCps(work.data||{},work.worklist||[]));
         applied=this._applyProjectData(work.data||{});
         const ok=(work.worklist||[]).filter(cp=>this.font.cmapMap.has(cp));
         this.worklist=[...ok, ...this.worklist.filter(cp=>!ok.includes(cp))];
@@ -4662,6 +4936,7 @@ class App{
     if(!this.font){ this.banner("exportBanner","warn",USER_SETTINGS.strings.needFontFirst); return; }
     try{
       const data=JSON.parse(await file.text());
+      await this._ensureExt(this.font,this._projectCps(data));
       const applied=this._applyProjectData(data);
       this.banner("exportBanner","ok",`作業を読み込みました（${applied} 字を復元）`);
       if(this.targetGid>=0) this._reloadTargetFromFont(this.targetGid);
@@ -4686,6 +4961,10 @@ class App{
    * 設定JSONの編集記録（レシピ）を、指定したフォントの字形で再生する。
    * 戻り値 results: 字ごとの {cp,gid,recipe,clean}（clean=自動で完全に再現できた）
    */
+  _extExact(font,cp){
+    const key=(cp>>USER_SETTINGS.ext.chunkBits).toString(16).padStart(2,"0"), noto=this.ext.chunks.get("noto-"+key);
+    return !!(noto&&noto.map.has(cp)) || font.extWeight===USER_SETTINGS.ext.planWeight;
+  }
   _replayRecipes(font,data,{partial=true}={}){
     const recipes=data.recipes||{};
     const keys=Object.keys(recipes).length?Object.keys(recipes):Object.keys(data.glyphs||{});
@@ -4700,9 +4979,11 @@ class App{
       else if(r && r.op==="variant-ivs"){ const v=font.variantsFor(cp).find(x=>x.vs===r.vs); if(v){ font.setEdited(targetGid,font._rawContours(v.gid,0)); rec={op:r.op,vs:r.vs}; clean=true; } }
       else if(r && r.op==="donor-replace"){ const dg=r.donorCP!=null?font.cmapMap.get(r.donorCP):null; if(dg!=null){ font.setEdited(targetGid,font._rawContours(dg,0)); rec={op:r.op,donorCP:r.donorCP}; clean=true; } }
       else if(r && r.op==="donor-parts" && partial){ const dg=r.donorCP!=null?font.cmapMap.get(r.donorCP):null; if(dg!=null&&Array.isArray(r.idx)){ const dc=font._rawContours(dg,0); const add=r.idx.filter(i=>i<dc.length).map(i=>dc[i].map(p=>({...p}))); if(add.length){ font.setEdited(targetGid,add); rec={...r,manual:true}; } } }
+      else if(r && r.op==="ext" && font.added.has(targetGid)){ font.setEdited(targetGid,font._rawContours(targetGid,0)); rec={op:r.op}; clean=this._extExact(font,cp); }
       const ok=clean && !(r&&r.manual);
       // 手作業が入った字を自動再現のみで済ませる場合（一括書き出し）は、中途半端な字形を残さない
-      if(!ok && !partial && font.editedGlyphs.has(targetGid)) font.clearEdited(targetGid);
+      if(!ok && !partial && font.added.has(targetGid)) font.setEdited(targetGid,font._rawContours(targetGid,0));
+      else if(!ok && !partial && font.editedGlyphs.has(targetGid)) font.clearEdited(targetGid);
       results.push({cp,gid:targetGid,recipe:rec,clean:ok});
       if(!ok) review.push(ch);
     }
@@ -4712,6 +4993,7 @@ class App{
     if(!this.font){ this.banner("exportBanner","warn",USER_SETTINGS.strings.needFontFirst); return; }
     try{
       const data=JSON.parse(await file.text());
+      await this._ensureExt(this.font,this._projectCps(data));
       const {results,review}=this._replayRecipes(this.font,data);
       let applied=0;
       for(const r of results){ this.addToWorklist(r.cp); if(r.recipe) this.recipes.set(r.gid,r.recipe); if(r.clean) applied++; }
