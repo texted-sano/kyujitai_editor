@@ -169,6 +169,9 @@ html,body{overflow:hidden}
 }
 .charline input:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
 .charline .btn{min-height:40px}
+#partsBlock .charline{gap:6px}
+#partsBlock .charline .btn{padding:0 9px}
+#partsBlock .charline input::placeholder{font-size:13px}
 input::placeholder{color:var(--ink-faint);opacity:1}
 
 .btn{
@@ -526,7 +529,7 @@ a.link:hover{text-decoration:underline}
   <symbol id="i-curve" viewBox="0 0 24 24"><path d="M4 19c0-15 16-15 16 0"/><circle cx="12" cy="7.700" r="2" fill="currentColor"/></symbol>
   <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.300 8 20 19M8.300 16 20 5"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19Z"/><path d="m13.500 6.500 4 4"/></symbol>
-  <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V6.500a1.500 1.500 0 0 1 3 0V11M11 11V4.500a1.500 1.500 0 0 1 3 0V11M14 11V6a1.500 1.500 0 0 1 3 0v5.500M17 9.500a1.500 1.500 0 0 1 3 0V14a7 7 0 0 1-7 7h-1c-2.500 0-4-1-5.300-2.800L3.600 14a1.600 1.600 0 0 1 2.600-1.900L8 14.500"/></symbol>
   <symbol id="i-del" viewBox="0 0 24 24"><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"/></symbol>
   <symbol id="i-toggle" viewBox="0 0 24 24"><path d="M4 18 18 4"/><path d="M8 20c8 0 12-4 12-12"/></symbol>
   <symbol id="i-dup" viewBox="0 0 24 24"><path d="M9 9h11v11H9z"/><path d="M15 9V4H4v11h5"/></symbol>
@@ -570,7 +573,7 @@ a.link:hover{text-decoration:underline}
       <button class="tbtn" id="toolAddCurve" title="曲線点を追加 (S)"><svg class="ic" aria-hidden="true"><use href="#i-curve"/></svg><span class="tx">曲線点</span></button>
       <button class="tbtn" id="toolScissors" title="はさみ・輪郭上の2点で分割 (K)"><svg class="ic" aria-hidden="true"><use href="#i-cut"/></svg><span class="tx">はさみ</span></button>
       <button class="tbtn" id="toolFreehand" title="フリーハンドで図形を描く (P)"><svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg><span class="tx">フリーハンド</span></button>
-      <button class="tbtn" id="toolPan" title="手のひら・画面移動 (H／Space を押している間)"><svg class="ic" aria-hidden="true"><use href="#i-move"/></svg><span class="tx">移動</span></button>
+      <button class="tbtn" id="toolPan" title="手のひら・画面移動 (H／Space を押している間)"><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg><span class="tx">移動</span></button>
     </div>
     <div class="tgroup" role="group" aria-label="点の編集">
       <button class="tbtn" id="btnDelPts" title="選択した点を削除 (Delete)" disabled><svg class="ic" aria-hidden="true"><use href="#i-del"/></svg><span class="tx">点を削除</span></button>
@@ -702,6 +705,7 @@ a.link:hover{text-decoration:underline}
             <input id="donorInput" maxlength="2" placeholder="例：立" aria-label="部品を借りる文字（ドナー）" title="部品の供給元にする文字（ドナー）、または既存の旧字体を1字入力します。" autocomplete="off">
             <button class="btn fit" id="donorLoad">表示</button>
             <button class="btn fit" id="partsBtn" title="旧字体作成によく使う部品の一覧から選びます">部品一覧</button>
+            <button class="btn fit" id="donorReset" title="入力した字と、部品の選択を消します。編集中の字は変わりません" disabled>リセット</button>
           </div>
           <div class="hints" id="partHints" hidden></div>
           <div class="parts-scroll">
@@ -1379,7 +1383,7 @@ const USER_SETTINGS = {
   },
   geom:{
     pointHitRadius:9, minZoom:0.05, maxZoom:6, zoomStep:1.12,
-    marginRatio:0.08, fitBottomPad:48, pointDrawRadius:3.4, arrowNudge:1, arrowNudgeFast:10
+    marginRatio:0.08, fitBottomPad:48, panPad:96, panRatio:0.4, minZoomRatio:0.5, pointDrawRadius:3.4, arrowNudge:1, arrowNudgeFast:10
   },
   grid:{
     niceSteps:[10,20,25,50,100,200,250,500,1000,2000,2500,5000,10000],
@@ -2622,7 +2626,7 @@ class Editor{
     window.addEventListener("pointerup",this._onUp);
     this.canvas.addEventListener("wheel",this._onWheel,{passive:false});
     window.addEventListener("resize",this._onResize);
-    this._viewObserver=new ResizeObserver(()=>{ this.resize(); if(this.autoFit) this.fit(); });
+    this._viewObserver=new ResizeObserver(()=>{ this.resize(); if(this.autoFit) this.fit(); else{ this._clampView(); this.draw(); } });
     this._viewObserver.observe(this.canvas.parentElement);
   }
   destroy(){
@@ -2661,10 +2665,25 @@ class Editor{
     this.canvas.width=Math.max(1,Math.round(r.width*dpr)); this.canvas.height=Math.max(1,Math.round(r.height*dpr));
     this.cssW=r.width; this.cssH=r.height; this.dpr=dpr; this.draw();
   }
+  _viewSize(){ const r=this.canvas.getBoundingClientRect(); return {w:r.width, h:Math.max(1,r.height-USER_SETTINGS.geom.fitBottomPad)}; }
+  _fitScale(){ const {w,h}=this._viewSize(); return Math.min(w,h)*(1-USER_SETTINGS.geom.marginRatio*2)/this.upm; }
+  _clampView(){
+    if(!this.upm) return;
+    const {w,h}=this._viewSize(), s=this.scale, pts=this.contours.flat(), {panPad,panRatio}=USER_SETTINGS.geom;
+    const shift=(list,em,view)=>{
+      let lo=Infinity, hi=-Infinity; for(const v of list){ lo=Math.min(lo,v); hi=Math.max(hi,v); }
+      if(!list.length){ lo=em[0]; hi=em[1]; }
+      const all=[Math.min(lo,em[0]),Math.max(hi,em[1])], large=all[1]-all[0]>view;
+      const [a,b]=large?[lo,hi]:all, p=large?Math.max(panPad,view*panRatio):panPad, q=view-(b-a)-p;
+      return Math.max(Math.min(p,q),Math.min(Math.max(p,q),a))-a;
+    };
+    this.tx+=shift(pts.map(p=>this.tx+p.x*s),[this.tx,this.tx+this.upm*s],w);
+    this.ty+=shift(pts.map(p=>this.ty-p.y*s),[this.ty-this.upm*s,this.ty],h);
+  }
   fit(){
     if(!this.upm) return;
-    const r=this.canvas.getBoundingClientRect(); const m=USER_SETTINGS.geom.marginRatio, h=Math.max(1,r.height-USER_SETTINGS.geom.fitBottomPad);
-    const box=this.upm; const s=Math.min(r.width,h)*(1-m*2)/box;
+    const r=this.canvas.getBoundingClientRect(), {h}=this._viewSize();
+    const box=this.upm; const s=this._fitScale();
     this.scale=s; this.tx=(r.width - box*s)/2; this.ty=h - (h - box*s)/2; this.autoFit=true; this.draw();
   }
   toScreen(x,y){ return [ this.tx + x*this.scale, this.ty - y*this.scale ]; }
@@ -2793,8 +2812,8 @@ class Editor{
   zoomAt(px,py,factor){
     if(!this.upm) return;
     const [fx,fy]=this.toFont(px,py); const g=USER_SETTINGS.geom;
-    this.scale=Math.max(g.minZoom,Math.min(g.maxZoom,this.scale*factor));
-    const [nsx,nsy]=this.toScreen(fx,fy); this.tx+=px-nsx; this.ty+=py-nsy; this.autoFit=false; this.draw();
+    this.scale=Math.max(g.minZoom,this._fitScale()*g.minZoomRatio,Math.min(g.maxZoom,this.scale*factor));
+    const [nsx,nsy]=this.toScreen(fx,fy); this.tx+=px-nsx; this.ty+=py-nsy; this._clampView(); this.autoFit=false; this.draw();
   }
   zoomCenter(factor){ const r=this.canvas.getBoundingClientRect(); this.zoomAt(r.width/2,r.height/2,factor); }
   /** ホイール：Photoshop / Illustrator と同じく、そのまま＝上下スクロール、Shift＝左右スクロール、Ctrl/Alt（トラックパッドのピンチ）＝拡大縮小 */
@@ -2808,7 +2827,7 @@ class Editor{
     const unit=e.deltaMode===1?16:(e.deltaMode===2?this.cssH:1);
     let dx=e.deltaX*unit, dy=e.deltaY*unit;
     if(e.shiftKey && !dx){ dx=dy; dy=0; }
-    this.tx-=dx; this.ty-=dy; this.autoFit=false; this.draw();
+    this.tx-=dx; this.ty-=dy; this._clampView(); this.autoFit=false; this.draw();
   }
   /** カーソル形状：Space／手のひらツール＝手、移動中＝つかんだ手、Space+Ctrl＝拡大、Space+Alt＝縮小 */
   updateCursor(){
@@ -2893,7 +2912,7 @@ class Editor{
     if(this.mode==="none"||this.mode===undefined) return;
     const [px,py]=this._localXY(e); const dx=px-this.dragStart[0], dy=py-this.dragStart[1];
     if(Math.abs(dx)+Math.abs(dy)>2) this.dragMoved=true;
-    if(this.mode==="pan"){ this.tx=this.panStart[0]+dx; this.ty=this.panStart[1]+dy; this.autoFit=false; this.draw(); return; }
+    if(this.mode==="pan"){ this.tx=this.panStart[0]+dx; this.ty=this.panStart[1]+dy; this._clampView(); this.autoFit=false; this.draw(); return; }
     const fdx=dx/this.scale, fdy=-dy/this.scale;
     if(this.mode==="move"){
       let mvx=fdx, mvy=fdy;
@@ -3199,6 +3218,8 @@ class App{
     this.$("targetLoad").onclick=()=>this.openTarget();
     this.$("targetInput").addEventListener("keydown",e=>{ if(e.key==="Enter") this.openTarget(); });
     this.$("donorLoad").onclick=()=>this.openDonor();
+    this.$("donorReset").onclick=()=>this.resetDonor();
+    this.$("donorInput").addEventListener("input",()=>this._syncDonorReset());
     this.$("donorInput").addEventListener("keydown",e=>{ if(e.key==="Enter") this.openDonor(); });
     this.$("copyParts").onclick=()=>this.copyParts();
     this.$("replaceWhole").onclick=()=>this.replaceWhole();
@@ -4211,6 +4232,11 @@ class App{
     this.$("copyParts").disabled=true;
     this.$("replaceWhole").disabled=!this.targetGid || this.targetGid<0;
   }
+  resetDonor(){
+    this.$("donorInput").value=""; this.donorChar=""; this.donorGid=-1; this.donorContours=[]; this.donorSel=new Set();
+    this.renderDonorContours(); this.syncPanels(); this.$("donorInput").focus();
+  }
+  _syncDonorReset(){ this.$("donorReset").disabled=!this.$("donorInput").value&&!this.donorContours.length; }
   drawDonor(){
     const cv=this.$("donorCanvas"); const ctx=cv.getContext("2d");
     const r=cv.getBoundingClientRect(); const dpr=window.devicePixelRatio||1;
@@ -4232,7 +4258,7 @@ class App{
     });
   }
   renderDonorContours(){
-    this.renderHints();
+    this.renderHints(); this._syncDonorReset();
     const box=this.$("donorContours"); box.innerHTML=this.donorContours.length?"":`<div class="empty">${USER_SETTINGS.strings.donorWait}</div>`;
     this.$("donorCanvas").hidden=!this.donorContours.length;
     this.donorContours.forEach((c,ci)=>{
@@ -5410,7 +5436,7 @@ function initTipChip(){
     toolAddCurve:"<b>曲線点を追加</b> (<span class='k'>S</span>)　輪郭線上をクリックして曲線点を挿入。",
     toolScissors:"<b>はさみ</b> (<span class='k'>K</span>)　輪郭上の2点をクリックで分割。1点目の後に Shift で水平/垂直に吸着。",
     toolFreehand:"<b>フリーハンド</b> (<span class='k'>P</span>)　ドラッグで輪郭を描き、離すと閉じた図形になります。",
-    toolPan:"<b>手のひら</b> (<span class='k'>H</span>／<span class='k'>Space</span>を押している間)　ドラッグで表示位置を移動。Ctrl+ホイールで拡大縮小。",
+    toolPan:"<b>手のひら</b> (<span class='k'>H</span>／<span class='k'>Space</span>を押している間)　ドラッグで表示位置を移動。字が画面から消える手前で止まります。Ctrl+ホイールで拡大縮小。",
     btnUndo:"<b>元に戻す</b> (<span class='k'>Ctrl+Z</span>)",
     btnRedo:"<b>やり直し</b> (<span class='k'>Ctrl+Shift+Z</span>)",
     btnDelPts:"<b>点を削除</b> (<span class='k'>Delete</span>)　選択中の点を削除。",
