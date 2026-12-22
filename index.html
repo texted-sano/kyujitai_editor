@@ -194,8 +194,13 @@ input::placeholder{color:var(--ink-faint);opacity:1}
 .seg.wide button{flex:1;min-height:30px;font-size:13px}
 .tabpane{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
 .tabpane[hidden]{display:none}
+.hints{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--ink-dim)}
+.hints[hidden]{display:none}
+.hints .btn{width:auto;min-width:36px;min-height:30px;padding:0 8px;font-size:18px}
+.hints .btn[aria-pressed="true"]{background:var(--donor-soft);box-shadow:inset 0 0 0 1px var(--donor)}
 .parts-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 .mini-canvas{width:100%;height:clamp(130px,calc(31vh - 108px),280px);background:var(--canvas-bg);border:1px solid var(--line);border-radius:var(--radius-xs);display:block;cursor:pointer;touch-action:none}
+.hints:not([hidden]) + .parts-scroll .mini-canvas{height:clamp(88px,calc(31vh - 146px),280px)}
 .mini-canvas[hidden]{display:none}
 .btn.next{width:auto;margin-left:auto;min-height:26px;padding:0 10px;font-size:12px}
 .btn.next[hidden]{display:none}
@@ -204,14 +209,15 @@ input::placeholder{color:var(--ink-faint);opacity:1}
 .pv-mini .pv-cell{padding:6px 4px;gap:0;height:92px;overflow:hidden}
 .pv-mini .gl{font-size:48px;line-height:1.25}
 
-.cand-grid{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px}
-.cand{flex:none;display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--line-strong);border-radius:var(--radius-xs);background:var(--panel)}
-.cand canvas{width:96px;height:96px;flex:none;border-radius:var(--radius-xs)}
+.cand-grid{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px}
+.cand{flex:none;display:flex;gap:10px;align-items:center;padding:7px;border:1px solid var(--line-strong);border-radius:var(--radius-xs);background:var(--panel)}
+.cand canvas{width:66px;height:66px;flex:none;border-radius:var(--radius-xs)}
 .cand .cinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .cand .chead{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
 .cand .cch{font-size:22px;line-height:1.1}
 .cand .ctag{font-size:12px;color:var(--ink-dim)}
-.cand .btn{min-height:30px;padding:3px 8px}
+.cand .cact{display:flex;gap:6px}
+.cand .btn{flex:1;min-height:32px;padding:3px 4px;font-size:12px;white-space:nowrap}
 
 .parts-group-title{font-size:12px;color:var(--donor-ink);margin:14px 0 8px;font-weight:600}
 .parts-group-title:first-child{margin-top:2px}
@@ -351,7 +357,7 @@ input::placeholder{color:var(--ink-faint);opacity:1}
 .pick-opt[aria-pressed="true"] .pick-state{color:var(--ink);font-weight:700}
 
 /* ===== EXPORT PRE-CHECK modal ===== */
-.exp-modal{max-width:none;width:60vw;min-width:560px;height:83vh;min-height:440px;display:flex;flex-direction:column;padding:0;overflow:hidden}
+.exp-modal{max-width:none;width:60vw;min-width:560px;height:max(83vh,min(92vh,720px));min-height:440px;display:flex;flex-direction:column;padding:0;overflow:hidden}
 @media (max-width:900px){ .exp-modal{width:92vw;min-width:0;height:80vh} }
 .exp-head{padding:16px 22px 12px;flex:none;border-bottom:1px solid var(--line)}
 .exp-head h2{margin:0 0 4px;font-size:17px}
@@ -676,6 +682,7 @@ a.link:hover{text-decoration:underline}
             <button class="btn fit" id="donorLoad">表示</button>
             <button class="btn fit" id="partsBtn" title="旧字体作成によく使う部品の一覧から選びます">部品一覧</button>
           </div>
+          <div class="hints" id="partHints" hidden></div>
           <div class="parts-scroll">
             <canvas class="mini-canvas" id="donorCanvas" title="字の中の部品をクリックして選びます"></canvas>
             <div class="contours" id="donorContours"></div>
@@ -732,8 +739,9 @@ a.link:hover{text-decoration:underline}
 
         <div class="help-sec">
           <h3>旧字体候補・一括変換・部品一覧</h3>
-          <p><b>旧字体候補</b>：対象文字に旧字体・異体字（別コード or IVS）があれば、右の「旧字体の候補」に一覧表示。複数あるときは字形を見て選べます。「この字に置換」で丸ごと、「部品として借りる」で部品取りに使えます。</p>
+          <p><b>旧字体候補</b>：対象文字に旧字体・異体字（別コード or IVS）があれば、右の「旧字体の候補」に一覧表示。複数あるときは字形を見て選べます。「この字に置換」で丸ごと、「部品を借りる」で部品取りに使えます。</p>
           <p><b>一括変換</b>（左の「旧字体へ一括変換」）：未編集の字を候補で自動変換します。候補が複数ある字や文脈依存の字（弁＝辨/瓣/辯、余、予 など）は自動変換せず、変換後に出る「候補を選ぶ」でまとめて選びます。「戻す」1回で、まとめて選ぶ前に戻ります。</p>
+          <p><b>おすすめの部品</b>：旧字体の候補がない字（蝉・掴・頬など）では、「部品を借りる」に「使える字」が出ます。押すと部品が表示され、必要な輪郭だけ足すことも、丸ごと置き換えることもできます。</p>
           <p><b>部品一覧</b>：右の「部品を借りる」の「部品一覧」で、旧字体作成によく使う偏旁・要素を一覧から選べます。字形は読み込んだフォントから採るので、明朝／ゴシック等に自動で揃います。</p>
         </div>
       </div>
@@ -780,7 +788,7 @@ a.link:hover{text-decoration:underline}
           <p><b>作業を保存</b>（右下の「作業ファイル」の「保存」）で作業JSONを書き出せます。「開く」、または画面のどこにでもドラッグ＆ドロップで読み込めます。</p>
           <p><b>別フォントへ流用</b>：別の明朝／ゴシックを開いた状態で実行すると、旧字体化を新フォント側の字形で自動的に作り直します（外見をコピーするのではなく、操作＝レシピを再生）。手作業で点を動かした字は「要確認」として案内します。</p>
           <p><b>自動保存</b>（画面上部のスイッチ）：オンの間は作業をこのブラウザ内に自動保存し、次に開いたときに自動で復元します（フォントや作業はPCの外へは送信されません）。オフにすると保存データを削除し、ブラウザを閉じると作業は破棄されます。オフで編集中に閉じようとすると確認が出ます。</p>
-          <p><b>ほかの太さもまとめて書き出す</b>（書き出し画面）：同じ書体のほかの太さにチェックを入れると、同じ旧字体化をその太さの字形で再現して一緒に書き出します。「Bold は同じフォント名の太字として組にする」がONなら、Regular と Bold が1つのフォント名にまとまり、Word / PowerPoint の B ボタンで切り替わります。手作業で点を動かした字は太さごとに作業が必要です（「要確認」に表示）。</p>
+          <p><b>ほかの太さもまとめて書き出す</b>（書き出し画面。見出しを押すと開きます）：同じ書体のほかの太さにチェックを入れると、同じ旧字体化をその太さの字形で再現して一緒に書き出します。「Bold は同じフォント名の太字として組にする」がONなら、Regular と Bold が1つのフォント名にまとまり、Word / PowerPoint の B ボタンで切り替わります。手作業で点を動かした字は太さごとに作業が必要です（「要確認」に表示）。</p>
           <p><b>プレビュー</b>：見出しをドラッグすると切り離して移動でき、右下の角でサイズ変更（「元の位置へ」か見出しのダブルクリックで戻る）。「縦」で縦書き表示、「＋TTF」で書き出したTTFを読み込んで比較できます。</p>
         </div>
 
@@ -955,8 +963,9 @@ a.link:hover{text-decoration:underline}
         
         <div class="exp-row"><label>書き出すファイル名</label><span class="val" id="expFileName">—</span></div>
       </div>
-      <div class="exp-sec">
-        <h3>ほかの太さもまとめて書き出す</h3>
+      <details class="exp-sec" id="expDetBatch">
+        <summary>ほかの太さもまとめて書き出す<span class="state" id="expBatchState"></span></summary>
+        <div class="exp-inner">
         <div id="expBatchList" class="exp-batch"></div>
         <label class="btn ghost" style="width:auto;display:inline-flex;margin-top:6px">ほかの太さのTTFを追加…<input type="file" id="expBatchFiles" accept=".ttf" multiple hidden></label>
         <div class="exp-mgrp" style="margin-top:10px">
@@ -967,12 +976,15 @@ a.link:hover{text-decoration:underline}
           <p class="exp-note" id="expPairNote">ON：Regular と Bold を同じフォント名で書き出し、Bold 側に太字の目印を付けます。2つを一緒にインストールすると、Word / PowerPoint の B ボタンで本物の Bold に切り替わります。<br>OFF：Bold も含め、太さごとに別のフォント名（例：「… Bold」）の Regular として書き出します（フォント一覧で太さを直接選ぶ方式）。</p>
           <p class="exp-note">手作業で点を動かした字・部品を組み合わせた字は、太さが違うと自動再現できないため<b>元の字形のまま</b>書き出し、結果に「要確認」として表示します。その太さを開いて設定JSONを読み込めば続きを編集できます。</p>
         </details>
-      </div>
+        </div>
+      </details>
       <div class="exp-sec">
         <h3>同時出力（TTFと一緒に）</h3>
-        <label class="exp-opt"><input type="checkbox" id="expWithJson" checked>設定復元用のJSONも同時に出力する</label>
-        <label class="exp-opt"><input type="checkbox" id="expWithTte">外字ファイル（.tte）も同時に出力する</label>
-        <label class="exp-opt"><input type="checkbox" id="expWithChars">編集済みの漢字一覧（.txt）も同時に出力する</label>
+        <div class="exp-batch">
+        <label class="exp-opt"><input type="checkbox" id="expWithJson" checked>設定復元用のJSON</label>
+        <label class="exp-opt"><input type="checkbox" id="expWithTte">外字ファイル（.tte）</label>
+        <label class="exp-opt"><input type="checkbox" id="expWithChars">編集済みの漢字一覧（.txt）</label>
+        </div>
       </div>
       <p class="exp-more">詳しい設定（ふだんは開かなくてかまいません）</p>
       <div class="exp-grid">
@@ -1161,6 +1173,10 @@ const USER_SETTINGS = {
     notIncluded:(s)=>`未収録：${s}`,
     bulkLabel:(n)=>n?`旧字体へ一括変換（未編集 ${n}字）`:"旧字体へ一括変換",
     fixTitle:(c)=>c?`「${c}」を直す`:"字を直す",
+    hintLead:(c)=>`「${c}」に使える字`,
+    hintNone:(c)=>`「${c}」に使える字は登録がありません。「部品一覧」などから選びます。`,
+    hintTip:(c)=>`「${c}」を下に表示します。必要な部品を選ぶか、丸ごと置き換えます。`,
+    batchNone:"選択なし", batchSome:(a)=>`${a.length}件を選択中：${a.slice(0,3).join("・")}${a.length>3?" ほか":""}`,
     candTab:(n)=>n==null?"旧字体の候補":`旧字体の候補 ${n}`,
     candNone:(c)=>`「${c}」の旧字体・異体字は、このフォントに収録されていません。「部品を借りる」で組み立ててください。`,
     candWait:"字を開くと、このフォントに入っている旧字体の候補が出ます。",
@@ -1223,6 +1239,7 @@ const USER_SETTINGS = {
   },
   parts:{
     note:"クリックすると右の「部品を借りる」に表示します。部品を選んで「選んだ部品を足す」で流用できます。字形は読み込んだフォントから採るので、そのフォントの明朝／ゴシック等に自動で揃います。",
+    hints:"唖啞亞惡 鯵鰺參慘 焔焰陷 鴬鶯榮營 鴎鷗區歐 噛嚙齒齡 掴摑國 撹攪覺學 潅灌觀權 諌諫 頚頸經輕 侠俠峽狹 頬頰峽狹 躯軀區驅 繋繫擊 砿礦廣鑛 麹麴麥 鹸鹼檢險 莱萊來 蛎蠣勵 砺礪勵 桧檜會繪 涜瀆讀續 蝿蠅繩 賎賤錢殘 讃讚贊 繍繡肅 蒋蔣將奬 醤醬將奬 蝉蟬單彈 箪簞單彈 騨驒單彈 掻搔騷 竃竈 竪豎 填塡眞愼 顛顚眞愼 涛濤壽鑄 梼檮壽鑄 溌潑發 醗醱發廢 侭儘盡 蝋蠟獵 篭籠龍瀧 剥剝祿綠 嚢囊 呑吞 痩瘦 壷壺 薮藪數 屏屛甁倂 倶俱 兎兔 嘩譁 喩喻兪 愉兪 諭兪 輸兪 癒兪 楡兪 倦卷圈 捲卷圈 錆靑淸 鯖靑淸 晴靑淸 精靑淸 芦蘆爐",
     groups:[
       { name:"旧字パーツ（要素・旁）", chars:"靑眞曾廣黃黑髙齊舊龍龜兪者臣睪咼巠僉" },
       { name:"偏（左の部品を借りる）", chars:"糸言金食貝車馬魚鳥木火水手心目王石示衣禾米舟" },
@@ -3617,6 +3634,7 @@ class App{
     if(!text) this.$("targetInput").value="";
   }
   updateCandidates(){
+    if(this.donorContours) this.renderDonorContours();
     const S=USER_SETTINGS.strings, grid=this.$("candGrid");
     const empty=(t)=>{ grid.innerHTML=`<div class="empty">${t}</div>`; };
     if(!this.font || this.targetGid<0){ this.$("tabCand").textContent=S.candTab(null); empty(S.candWait); return 0; }
@@ -3632,13 +3650,13 @@ class App{
       const info=document.createElement("div"); info.className="cinfo";
       info.innerHTML=`<div class="chead"><span class="cch">${c.ch}</span><span class="ctag">${c.tag}</span></div>`;
       const rep=document.createElement("button"); rep.className="btn accent rep"; rep.textContent="この字に置換";
-      const bor=document.createElement("button"); bor.className="btn bor"; bor.textContent="部品として借りる";
+      const bor=document.createElement("button"); bor.className="btn bor"; bor.textContent="部品を借りる";
       rep.onclick=()=>this.applyCandidateReplace(c.gid,c.recipe);
       bor.onclick=()=>this.borrowGid(c.gid,c.ch);
-      info.appendChild(rep); info.appendChild(bor);
+      const act=document.createElement("div"); act.className="cact"; act.append(rep,bor); info.appendChild(act);
       row.appendChild(cv); row.appendChild(info);
       grid.appendChild(row);
-      this.drawGlyphMini(cv, this.font._rawContours(c.gid,0), 96);
+      this.drawGlyphMini(cv, this.font._rawContours(c.gid,0), 66);
     }
     return list.length;
   }
@@ -3661,6 +3679,24 @@ class App{
     this.editor.selPoints.clear();
     this.setRecipe(this.targetGid, recipe);
     this.commitTarget(); this.historyEnd("candidate"); this.editor.draw(); this.syncPanels();
+  }
+  _partHints(ch){
+    this._hintMap=this._hintMap||new Map(USER_SETTINGS.parts.hints.split(" ").map(x=>{ const [k,...v]=[...x]; return [k,v]; }));
+    return (this._hintMap.get(ch)||[]).filter(c=>this.font.cmapMap.has(c.codePointAt(0)));
+  }
+  renderHints(){
+    const S=USER_SETTINGS.strings, box=this.$("partHints");
+    const ch=this.font&&this.targetGid>=0?this.targetChar:"";
+    const none=!!ch&&!this._candidateList(ch.codePointAt(0)).length, list=none?this._partHints(ch):[];
+    box.hidden=!none; box.innerHTML="";
+    if(!none) return;
+    box.append(list.length?S.hintLead(ch):S.hintNone(ch));
+    for(const c of list){
+      const b=document.createElement("button"); b.className="btn"; b.textContent=c; b.title=S.hintTip(c);
+      b.setAttribute("aria-pressed",String(this.donorChar===c&&this.donorContours.length>0));
+      b.onclick=()=>this.borrowGid(this.font.cmapMap.get(c.codePointAt(0)),c);
+      box.appendChild(b);
+    }
   }
   borrowGid(gid, ch){
     this.donorChar=ch||""; this.donorGid=gid;
@@ -3736,6 +3772,7 @@ class App{
     });
   }
   renderDonorContours(){
+    this.renderHints();
     const box=this.$("donorContours"); box.innerHTML=this.donorContours.length?"":`<div class="empty">${USER_SETTINGS.strings.donorWait}</div>`;
     this.$("donorCanvas").hidden=!this.donorContours.length;
     this.donorContours.forEach((c,ci)=>{
@@ -4224,12 +4261,18 @@ class App{
     box.querySelectorAll("input").forEach(cb=>cb.onchange=()=>{
       const c=cands.find(x=>x.key===cb.dataset.key); if(c&&c.extra) c.extra.checked=cb.checked;
       if(cb.checked) prev.add(cb.dataset.key); else prev.delete(cb.dataset.key);
+      this._syncBatchState();
     });
     this._batchChecked=prev;
     // 組にできるのは、いま開いているのが Regular（標準）のときだけ
     const notReg=!!this._expInfo && (!!this._expInfo.isBold || !!this._weightSuffix(this._expInfo));
     this.$("expPairBold").disabled=notReg;
     this.$("expPairNote").style.opacity=notReg?.5:1;
+    this._syncBatchState();
+  }
+  _syncBatchState(){
+    const S=USER_SETTINGS.strings, sel=this._batchSelection().map(c=>c.label);
+    this.$("expBatchState").textContent=sel.length?S.batchSome(sel):S.batchNone;
   }
   _batchSelection(){
     const keys=new Set([...this.$("expBatchList").querySelectorAll("input:checked")].map(cb=>cb.dataset.key));
