@@ -191,7 +191,7 @@ input::placeholder{color:var(--ink-faint);opacity:1}
 .btn.ghost:disabled:hover,.btn:not(.accent):not(.donor):disabled:hover{background:var(--control)}
 .btn.accent:disabled:hover{background:var(--edit)}
 .btn.donor:disabled:hover{background:var(--donor)}
-.export-dock{flex:none;padding:12px;border-top:1px solid var(--line)}
+.export-dock{flex:none;position:sticky;bottom:0;z-index:2;padding:12px;background:var(--panel);border-top:1px solid var(--line)}
 .export-dock .btn{min-height:44px;font-size:15px}
 .btnrow{flex:none;display:flex;gap:8px}
 .btnrow .btn{width:auto;flex:1;padding:3px 8px;white-space:nowrap}
@@ -509,7 +509,9 @@ a.link:hover{text-decoration:underline}
 .tbtn:disabled{opacity:.45;cursor:not-allowed;scale:1}
 .tbtn:disabled:hover{background:var(--control)}
 .tbtn.icon-only{padding:0;width:var(--h-control);justify-content:center}
-@media (max-width:1100px){ .main{grid-template-columns:220px minmax(0,1fr) 280px} .main.rail{grid-template-columns:64px minmax(0,1fr) 280px} .steps li:not([data-state="now"]){font-size:0;gap:0;padding:0 4px} }
+@media (max-height:720px) and (min-width:861px){ .col.right .block.grow{min-height:200px} .col.right .block.grow:has(#partsBlock:not([hidden])){min-height:360px} .export-dock{padding:8px 12px} .export-dock .btn{min-height:36px} }
+@media (max-width:1340px){ .ribbon .tgroup:nth-of-type(n+3) .tx{display:none} .ribbon .tgroup:nth-of-type(n+3) .tbtn{padding:0;width:var(--h-control);justify-content:center} }
+@media (max-width:1100px){ #partsBlock .charline input{padding:0 6px} .main{grid-template-columns:220px minmax(0,1fr) 280px} .main.rail{grid-template-columns:64px minmax(0,1fr) 280px} .steps li:not([data-state="now"]){font-size:0;gap:0;padding:0 4px} }
 @media (max-width:860px){
   html,body{height:auto;overflow:visible}
   .app{height:auto;min-height:100vh}
@@ -517,6 +519,8 @@ a.link:hover{text-decoration:underline}
   .app{grid-template-rows:auto auto auto auto}
   .main{grid-template-columns:minmax(0,1fr)}
   .railbtn{display:none}
+  .export-dock{position:fixed;left:0;right:0;bottom:0}
+  .app{padding-bottom:70px}
   .stage{height:70vh}
   .col .block.grow{flex:none!important;height:440px}
 }
