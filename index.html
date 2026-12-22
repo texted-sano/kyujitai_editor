@@ -1122,7 +1122,7 @@ const USER_SETTINGS = {
   },
   geom:{
     pointHitRadius:9, minZoom:0.05, maxZoom:6, zoomStep:1.12,
-    marginRatio:0.16, pointDrawRadius:3.4, arrowNudge:1, arrowNudgeFast:10
+    marginRatio:0.08, fitBottomPad:48, pointDrawRadius:3.4, arrowNudge:1, arrowNudgeFast:10
   },
   grid:{
     niceSteps:[10,20,25,50,100,200,250,500,1000,2000,2500,5000,10000],
@@ -2262,9 +2262,9 @@ class Editor{
   }
   fit(){
     if(!this.upm) return;
-    const r=this.canvas.getBoundingClientRect(); const m=USER_SETTINGS.geom.marginRatio;
-    const box=this.upm; const s=Math.min(r.width,r.height)*(1-m*2)/box;
-    this.scale=s; this.tx=(r.width - box*s)/2; this.ty=r.height - (r.height - box*s)/2; this.autoFit=true; this.draw();
+    const r=this.canvas.getBoundingClientRect(); const m=USER_SETTINGS.geom.marginRatio, h=Math.max(1,r.height-USER_SETTINGS.geom.fitBottomPad);
+    const box=this.upm; const s=Math.min(r.width,h)*(1-m*2)/box;
+    this.scale=s; this.tx=(r.width - box*s)/2; this.ty=h - (h - box*s)/2; this.autoFit=true; this.draw();
   }
   toScreen(x,y){ return [ this.tx + x*this.scale, this.ty - y*this.scale ]; }
   toFont(px,py){ return [ (px-this.tx)/this.scale, (this.ty-py)/this.scale ]; }
