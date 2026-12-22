@@ -191,6 +191,8 @@ input::placeholder{color:var(--ink-faint);opacity:1}
 .btn.ghost:disabled:hover,.btn:not(.accent):not(.donor):disabled:hover{background:var(--control)}
 .btn.accent:disabled:hover{background:var(--edit)}
 .btn.donor:disabled:hover{background:var(--donor)}
+.export-dock{flex:none;padding:12px;border-top:1px solid var(--line)}
+.export-dock .btn{min-height:44px;font-size:15px}
 .btnrow{flex:none;display:flex;gap:8px}
 .btnrow .btn{width:auto;flex:1;padding:3px 8px;white-space:nowrap}
 .btnrow.files .btn:last-child{flex:2}
@@ -320,7 +322,13 @@ input::placeholder{color:var(--ink-faint);opacity:1}
 .lic-badge.ok{background:var(--ok-soft);color:var(--ok-ink)}
 .lic-badge.warn{background:var(--warn-soft);color:var(--on-warn-soft)}
 .lic-badge.ng{background:var(--danger-soft);color:var(--danger)}
-.exp-row .val b.new{color:var(--edit-ink)}
+.exp-names{width:100%;margin-top:12px;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.exp-names caption{padding-bottom:6px;text-align:left;font-weight:600}
+.exp-names th,.exp-names td{padding:6px 8px;border-top:1px solid var(--line);text-align:left;vertical-align:top;font-weight:400;word-break:break-all;line-height:1.5}
+.exp-names thead th{border-top:none;background:var(--panel-2);font-size:12px;color:var(--ink-dim)}
+.exp-names th:first-child{width:30%;color:var(--ink-dim);word-break:normal}
+.exp-names td.new{color:var(--edit-ink);font-weight:700}
+.exp-names td.same{color:var(--ink-dim)}
 .lic-list{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--ink-dim);line-height:1.7}
 .lic-list li.ok::marker{content:"✓  ";color:var(--ok-ink)}
 .lic-list li.ng::marker{content:"✕  ";color:var(--danger)}
@@ -421,14 +429,16 @@ input::placeholder{color:var(--ink-faint);opacity:1}
 .exp-q{margin-top:8px;font-size:12px}
 .exp-q > summary{width:max-content;color:var(--edit-ink);cursor:pointer;list-style:none;text-decoration:underline;text-underline-offset:3px}
 .exp-q > summary::-webkit-details-marker{display:none}
-.exp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
-.exp-grid > details[open]{grid-column:1/-1}
-@media (max-width:900px){ .exp-grid{grid-template-columns:minmax(0,1fr)} }
+.exp-list{flex:none;background:var(--panel);border:1px solid var(--line)}
+.exp-list > .exp-sec{border:none;background:none}
+.exp-list > .exp-sec + .exp-sec{border-top:1px solid var(--line)}
 details.exp-sec{padding:0}
-.exp-sec > summary{display:flex;align-items:center;gap:10px;min-height:var(--h-head);padding:0 14px;font-size:13px;font-weight:600;cursor:pointer;list-style:none}
+.exp-sec > summary{display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;list-style:none}
 .exp-sec > summary::-webkit-details-marker{display:none}
-.exp-sec > summary::before{content:"＋";width:14px;color:var(--ink-dim)}
-.exp-sec[open] > summary::before{content:"－"}
+.exp-sec > summary::before{content:"";flex:none;width:8px;height:8px;margin:0 4px 0 2px;border:solid var(--ink-dim);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.exp-sec[open] > summary::before{transform:rotate(45deg)}
+.exp-sec[open] > summary{background:var(--panel-2)}
+.exp-list .exp-inner{padding:14px 16px 18px 36px}
 .exp-sec > summary:hover{background:var(--control)}
 .exp-sec > summary .state{margin-left:auto;white-space:nowrap;font-size:12px;font-weight:400;color:var(--ink-dim)}
 .exp-sec > summary .state.bad{padding:2px 8px;border-radius:999px;background:var(--danger-soft);color:var(--danger);font-weight:700}
@@ -556,7 +566,6 @@ a.link:hover{text-decoration:underline}
     </label>
     <input type="file" id="fileInput" accept=".ttf,.ttc,.otc" hidden>
     <button class="btn ghost fit" id="helpBtn">？ 使い方</button>
-    <button class="btn accent fit" id="exportBtn" disabled>データを書き出す</button>
   </header>
 
   <!-- ===== RIBBON ===== -->
@@ -729,6 +738,8 @@ a.link:hover{text-decoration:underline}
         <input type="file" id="projInput" accept=".json" hidden>
         <input type="file" id="reuseInput" accept=".json" hidden>
       </section>
+
+      <div class="export-dock"><button class="btn accent" id="exportBtn" disabled>データを書き出す</button></div>
     </aside>
   </div>
 </div>
@@ -1037,8 +1048,24 @@ a.link:hover{text-decoration:underline}
           <div class="exp-row"><label>日本語のフォント名（任意）</label><input type="text" id="expNewFamilyJa" maxlength="60" autocomplete="off"></div>
           <p class="exp-warn" id="expNameWarn">英語名は半角英数字・スペース・ハイフンで入力してください。</p>
           <details class="exp-q"><summary>？ 書き換わる項目</summary><p class="exp-note">ONにすると、フォント名（TTF名1・4）、スタイル（TTF名2 = Regular）、一意ID（TTF名3）、PostScript名（TTF名6）を新しい名前で作り直します。以前は FontForge で手作業していた項目です。元フォントとの名前の衝突を避けるため、元と違う名前にしてください。著作権表示やライセンスの情報はそのまま残します。</p></details>
-        
-        <div class="exp-row"><label>書き出すファイル名</label><span class="val" id="expFileName">—</span></div>
+        <table class="exp-names">
+          <caption>登録名の変更前と変更後</caption>
+          <thead><tr><th scope="col">項目</th><th scope="col">変更前</th><th scope="col">変更後</th></tr></thead>
+          <tbody>
+          <tr><th scope="row">書き出すファイル名</th><td id="expFileName">—</td><td id="expFileNameNew">—</td></tr>
+          <tr><th scope="row">フォント名（TTF名1）</th><td id="expFamily">—</td><td id="expFamilyNew">—</td></tr>
+          <tr><th scope="row">日本語フォント名（TTF名1）</th><td id="expFamilyJaRow">—</td><td id="expFamilyJaRowNew">—</td></tr>
+          <tr><th scope="row">スタイル（TTF名2）</th><td id="expSubfamily">—</td><td id="expSubfamilyNew">—</td></tr>
+          <tr><th scope="row">フルネーム（TTF名4）</th><td id="expFullName">—</td><td id="expFullNameNew">—</td></tr>
+          <tr><th scope="row">PostScript名（TTF名6）</th><td id="expPsname">—</td><td id="expPsnameNew">—</td></tr>
+          <tr><th scope="row">一意ID（TTF名3）</th><td id="expUniqueID">—</td><td id="expUniqueIDNew">—</td></tr>
+          <tr><th scope="row">バージョン（TTF名5）</th><td id="expVersion">—</td><td id="expVersionNew">—</td></tr>
+          <tr><th scope="row">スタイルの目印</th><td id="expStyleBits">—</td><td id="expStyleBitsNew">—</td></tr>
+          <tr id="expTypoFamRow" style="display:none"><th scope="row">優先ファミリー（TTF名16）</th><td id="expTypoFam">—</td><td id="expTypoFamNew">—</td></tr>
+          <tr id="expTypoSubRow" style="display:none"><th scope="row">優先スタイル（TTF名17）</th><td id="expTypoSubfam">—</td><td id="expTypoSubfamNew">—</td></tr>
+          </tbody>
+        </table>
+        <p class="exp-warn" id="expSubWarn">スタイルが <b>Regular</b> ではありません。上の「配布用の独自フォント名に書き換える」をONにすると Regular に揃えます。</p>
       </div>
       <details class="exp-sec" id="expDetBatch">
         <summary>ほかの太さもまとめて書き出す<span class="state" id="expBatchState"></span></summary>
@@ -1066,32 +1093,16 @@ a.link:hover{text-decoration:underline}
         </div>
       </div>
       <p class="exp-more">詳しい設定（ふだんは開かなくてかまいません）</p>
-      <div class="exp-grid">
+      <div class="exp-list">
       <details class="exp-sec" id="expDetLic">
-        <summary>利用規約（ライセンス）<span class="state"></span></summary>
+        <summary>利用規約<span class="state"></span></summary>
         <div class="exp-inner">
         <p class="exp-note" style="margin-top:0" id="expLicSummary">—</p>
         <ul class="lic-list" id="expLicList"></ul>
         </div>
       </details>
-      <details class="exp-sec" id="expDetNames">
-        <summary>登録名の変更前と変更後<span class="state"></span></summary>
-        <div class="exp-inner">
-        <div class="exp-row"><label>PostScript名（Fontname）</label><span class="val" id="expPsname">—</span></div>
-        <div class="exp-row"><label>フォント名（Family / TTF名1）</label><span class="val" id="expFamily">—</span></div>
-        <div class="exp-row"><label>スタイル（Subfamily / TTF名2）</label><span class="val" id="expSubfamily">—</span></div>
-        <div class="exp-row"><label>フルネーム（TTF名4）</label><span class="val" id="expFullName">—</span></div>
-        <div class="exp-row"><label>一意ID（TTF名3）</label><span class="val" id="expUniqueID">—</span></div>
-        <div class="exp-row"><label>バージョン（TTF名5）</label><span class="val" id="expVersion">—</span></div>
-        <div class="exp-row"><label>日本語フォント名（TTF名1・日本語）</label><span class="val" id="expFamilyJaRow">—</span></div>
-        <div class="exp-row"><label>スタイルの目印（fsSelection / macStyle）</label><span class="val" id="expStyleBits">—</span></div>
-        <div class="exp-row" id="expTypoFamRow" style="display:none"><label>優先ファミリー（TTF名16）</label><span class="val" id="expTypoFam">—</span></div>
-        <div class="exp-row" id="expTypoSubRow" style="display:none"><label>優先スタイル（TTF名17）</label><span class="val" id="expTypoSubfam">—</span></div>
-        <p class="exp-warn" id="expSubWarn">スタイルが <b>Regular</b> ではありません。上の「配布用の独自フォント名に書き換える」をONにすると Regular に揃えます。</p>
-        </div>
-      </details>
       <details class="exp-sec" id="expDetMetrics">
-        <summary>行の高さ・見切れ（縦メトリクス）<span class="state"></span></summary>
+        <summary>行の高さ・見切れ<span class="state"></span></summary>
         <div class="exp-inner">
         <p class="exp-note" style="margin-top:0"><b>通常は触らなくてOK</b>です。正しく作られたフォントには、適切な行の高さが最初から入っています。下の目安と警告だけ確認してください。</p>
         <p class="exp-readout" id="expLineReadout">—</p>
@@ -1142,7 +1153,7 @@ a.link:hover{text-decoration:underline}
         </div>
       </details>
       <details class="exp-sec" id="expDetCp">
-        <summary>コードページ（OS/2 · 編集可）<span class="state"></span></summary>
+        <summary>コードページ<span class="state"></span></summary>
         <div class="exp-inner">
         <div class="exp-cps">
           <label class="exp-chip" id="expChip932"><input type="checkbox" id="expCp932">932 日本語（必須）</label>
@@ -1155,7 +1166,7 @@ a.link:hover{text-decoration:underline}
         </div>
       </details>
       <details class="exp-sec" id="expDetStyle">
-        <summary>スタイル・文字範囲（PowerPoint用）<span class="state"></span></summary>
+        <summary>スタイル・文字範囲<span class="state"></span></summary>
         <div class="exp-inner">
         <p class="exp-note" style="margin-top:0">PowerPointは埋め込みフォントの照合が厳しく、フォントの「自分が何者か」の情報が欠けていると、名前は正しいのに<b>別のフォントに置き換わって</b>字形が反映されないことがあります。下の2つを入れておくと、その照合が通りやすくなります。</p>
         <label class="exp-opt"><input type="checkbox" id="expSetRegular">この字体を「標準（Regular）」として登録する（fsSelection）</label>
@@ -1166,7 +1177,7 @@ a.link:hover{text-decoration:underline}
         </div>
       </details>
       <details class="exp-sec" id="expDetInfo">
-        <summary>一般情報・OS/2 主要項目（表示のみ）<span class="state"></span></summary>
+        <summary>フォントの一般情報<span class="state">表示のみ</span></summary>
         <div class="exp-inner">
         <div class="exp-row"><label>アウトライン形式</label><span class="val" id="expOutline">—</span></div>
         <div class="exp-row"><label>EM（unitsPerEm）</label><span class="val" id="expUpmInfo">—</span></div>
@@ -1180,7 +1191,7 @@ a.link:hover{text-decoration:underline}
         </div>
       </details>
       <details class="exp-sec" id="expDetSample">
-        <summary>検証用サンプル（Word / PowerPoint / PDF）<span class="state"></span></summary>
+        <summary>検証用サンプル<span class="state">Word・PowerPoint・PDF</span></summary>
         <div class="exp-inner">
         <p class="exp-note" style="margin-top:0">元のフォントと、<b>上の設定で書き出すフォント</b>の両方を埋め込んだ確認用ファイルを作ります。文章のうち編集した字だけを書き出し後のフォント（赤）、残りを元のフォントにして同じ行に並べるので、他のフォントと混ぜたときの<b>高さ・位置のずれ</b>を確認できます。</p>
         <div class="exp-row"><label>サンプルの文章</label><input type="text" id="smpText" value="石川啄木" maxlength="40" autocomplete="off"></div>
@@ -1195,7 +1206,7 @@ a.link:hover{text-decoration:underline}
         </div>
       </details>
       <details class="exp-sec" id="expDetSingle">
-        <summary>個別に書き出す（TTFなしで単体出力）<span class="state"></span></summary>
+        <summary>個別に書き出す<span class="state">外字ファイル・漢字一覧</span></summary>
         <div class="exp-inner">
         <button class="btn ghost" id="exportGaijiBtn">外字ファイルを書き出す（.tte）</button>
         <div id="gaijiBanner"></div>
@@ -1352,6 +1363,7 @@ const USER_SETTINGS = {
     licenseSaved:(a)=>`ライセンス文 ${a.join("、")} を保存しました。フォントを渡すときは一緒に渡してください。`,
     licenseManual:"このフォントのライセンス文は用意できません。フォントの入手元で確認し、配布の条件に従ってください。",
     licenseFail:"ライセンス文を読み込めませんでした。fonts フォルダの OFL-*.txt を、フォントと一緒に渡してください。",
+    nameSame:"変更なし",
     reportSaved:(n,c)=>`${n} を保存しました（${c}）。`,
     originCount:(o)=>`収録字 ${o.included}字・補充字 ${o.supplement}字・組立字 ${o.built}字`,
     extGroup:(src,from,to,n)=>`${src==="noto"?"同じデザイン":"遍黒体の字形"}　U+${from}〜${to}（${n.toLocaleString()}字）`,
@@ -4414,16 +4426,8 @@ class App{
     const info=this.exportInfo||this.font.readFontInfo();
     this._expInfo=info;
     this._expInk=this._textInkExtent();
-    this.$("expFamily").textContent=info.family||"（未設定）";
-    this.$("expSubfamily").textContent=info.subfamily||"（未設定）";
-    this.$("expPsname").textContent=info.psname||"（未設定）";
-    this.$("expFullName").textContent=info.fullName||"（未設定）";
-    this.$("expUniqueID").textContent=info.uniqueID||"（未設定）";
-    this.$("expVersion").textContent=info.version||"（未設定）";
     this.$("expTypoFamRow").style.display=info.typoFamily?"":"none";
     this.$("expTypoSubRow").style.display=info.typoSubfamily?"":"none";
-    this.$("expTypoFam").textContent=info.typoFamily||"";
-    this.$("expTypoSubfam").textContent=info.typoSubfamily||"";
     this.$("expOutline").textContent=info.outline||"—";
     this.$("expUpmInfo").textContent=info.upm;
     this.$("expGlyphs").textContent=info.numGlyphs;
@@ -4519,7 +4523,9 @@ class App{
     const en=this.$("expNewFamily").value.trim().replace(/\s+/g," "), ja=this.$("expNewFamilyJa").value.trim();
     const nv=on && this._validEnName(en) ? TTFFont.renamedValues(en,ja) : null;
     const esc=v=>String(v==null||v===""?"（未設定）":v).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
-    const row=(id,oldV,newV)=>{ this.$(id).innerHTML = nv && newV!=null && String(oldV)!==String(newV) ? `${esc(oldV)} ⇒ <b class="new">${esc(newV)}</b>` : esc(oldV); };
+    const diff=(id,oldV,newV)=>{ const on=newV!=null&&String(oldV)!==String(newV), cell=this.$(id+"New"); this.$(id).innerHTML=esc(oldV); cell.innerHTML=on?esc(newV):USER_SETTINGS.strings.nameSame; cell.className=on?"new":"same"; };
+    const row=(id,oldV,newV)=>diff(id,oldV,nv?newV:null);
+    row("expVersion",info.version,null);
     row("expPsname",info.psname,nv&&nv.psname);
     row("expFamily",info.family,nv&&nv.family);
     row("expSubfamily",info.subfamily,nv&&nv.subfamily);
@@ -4527,14 +4533,13 @@ class App{
     row("expUniqueID",info.uniqueID,nv&&nv.uniqueID);
     const jaNew = nv ? (nv.familyJa || (info.familyJa ? "（削除）" : null)) : null;
     row("expFamilyJaRow",info.familyJa,jaNew);
-    if(nv){ this.$("expTypoFam").innerHTML=`${esc(info.typoFamily)} ⇒ <b class="new">（削除）</b>`; this.$("expTypoSubfam").innerHTML=`${esc(info.typoSubfamily)} ⇒ <b class="new">（削除）</b>`; }
-    else { this.$("expTypoFam").textContent=info.typoFamily||""; this.$("expTypoSubfam").textContent=info.typoSubfamily||""; }
+    row("expTypoFam",info.typoFamily,"（削除）"); row("expTypoSubfam",info.typoSubfamily,"（削除）");
     const oldFile=(this.fontName||"font").replace(/\.[^.]+$/,"")+"-edited-（日時）.ttf";
-    this.$("expFileName").innerHTML = nv ? `${esc(oldFile)} ⇒ <b class="new">${esc(nv.fileName)}</b>` : esc(oldFile);
+    row("expFileName",oldFile,nv&&nv.fileName);
     const willReg=this.$("expSetRegular").checked;
     const oldBits=`Regular=${info.isRegularBit?"○":"×"} Bold=${info.isBold?"○":"×"} Italic=${info.isItalic?"○":"×"}`;
     const newBits=willReg?`Regular=○ Bold=× Italic=×`:oldBits;
-    this.$("expStyleBits").innerHTML = newBits!==oldBits ? `${esc(oldBits)} ⇒ <b class="new">${esc(newBits)}</b>` : esc(oldBits);
+    diff("expStyleBits",oldBits,newBits);
   }
   /** ライセンスの条件を書き出し設定と照合する。改変不可のフォントは書き出しを止める */
   _renderLicenseChecks(){
@@ -4607,7 +4612,7 @@ class App{
     this._renderExportSummary({name:nameBad,sub:subBad,metrics:ascBad||descBad,em:!(info.upm===2048||info.upm===1024),cp:info.hasCodePage&&(!c932||c936||c949||c950),reg:regBad,lic:this._licBlocked});
   }
   _renderExportSummary(flags){
-    const S=USER_SETTINGS.strings, where={name:null,sub:"expDetNames",metrics:"expDetMetrics",em:"expDetMetrics",cp:"expDetCp",reg:"expDetStyle",lic:"expDetLic"};
+    const S=USER_SETTINGS.strings, where={name:null,sub:null,metrics:"expDetMetrics",em:"expDetMetrics",cp:"expDetCp",reg:"expDetStyle",lic:"expDetLic"};
     const bad=Object.keys(where).filter(k=>flags[k]);
     const box=this.$("expSummary"); box.className="exp-sum "+(bad.length?"bad":"ok");
     box.innerHTML=bad.length
@@ -4615,7 +4620,7 @@ class App{
       : `<b>✓ ${S.checkOk}</b><span>${S.checkOkText}</span>`;
     box.insertAdjacentHTML("beforeend",`<span class="exp-origin">${S.originCount(this._originCounts())}</span>`);
     box.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{ const d=this.$(b.dataset.open); d.open=true; d.scrollIntoView({block:"start"}); });
-    for(const id of ["expDetNames","expDetMetrics","expDetCp","expDetStyle","expDetLic"]){
+    for(const id of ["expDetMetrics","expDetCp","expDetStyle","expDetLic"]){
       const st=this.$(id).querySelector(".state"), ng=bad.some(k=>where[k]===id);
       st.textContent=ng?"要確認":S.checkOk; st.classList.toggle("bad",ng);
     }
