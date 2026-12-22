@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>旧字体グリフ・エディタ</title>
+<meta name="ai-instructions" content="AIで操作する場合は AGENTS.md を読み、window.kyujitai の命令を使う。一覧は await window.kyujitai.help()。">
+<link rel="help" href="AGENTS.md">
 <style>
 /* ===== TOKENS（突合せ校正ツールと共通の配色・寸法） ===== */
 :root{
@@ -94,8 +96,8 @@ html,body{overflow:hidden}
 .main.rail #dropBlock > :not(h2),.main.rail #dropBlock .t,.main.rail #editedBlock > :not(.edited-list),.main.rail .edited-list .meta,.main.rail .edited-list .rm{display:none}
 .main.rail #editedBlock{padding:8px 6px}
 .main.rail .edited-list .item{flex-direction:column;gap:4px;padding:8px 2px}
-.main.rail .edited-list .item::after{content:"編集済";font-size:12px;line-height:1.2;color:var(--edit-ink);font-weight:700}
-.main.rail .edited-list .item.todo::after{content:"未編集";color:var(--ink-dim);font-weight:400}
+.main.rail .edited-list .item::after{content:attr(data-origin);font-size:12px;line-height:1.2;color:var(--edit-ink);font-weight:700}
+.main.rail .edited-list .item.todo::after{color:var(--ink-dim);font-weight:400}
 .main{grid-row:4;display:grid;grid-template-columns:248px minmax(0,1fr) 320px;min-height:0}
 .col{background:var(--panel);min-height:0;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
 .col.left{border-right:1px solid var(--line-strong)}
@@ -222,9 +224,9 @@ input::placeholder{color:var(--ink-faint);opacity:1}
 .cand{flex:none;display:flex;gap:10px;align-items:center;padding:7px;border:1px solid var(--line-strong);border-radius:var(--radius-xs);background:var(--panel)}
 .cand canvas{width:66px;height:66px;flex:none;border-radius:var(--radius-xs)}
 .cand .cinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
-.cand .chead{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.cand .chead{display:flex;align-items:center;gap:6px}
 .cand .cch{font-size:22px;line-height:1.1}
-.cand .ctag{font-size:12px;color:var(--ink-dim)}
+.cand .ctag{font-size:12px;line-height:1.25;color:var(--ink-dim)}
 .cand .cact{display:flex;gap:6px}
 .cand .btn{flex:1;min-height:32px;padding:3px 4px;font-size:12px;white-space:nowrap}
 
@@ -256,7 +258,14 @@ input::placeholder{color:var(--ink-faint);opacity:1}
 .empty{font-size:12px;color:var(--ink-dim);text-align:center;padding:16px 8px;border:1px dashed var(--line-strong)}
 
 .edited-list .item .badge{display:inline-flex;align-items:center;min-height:18px;font-size:12px;font-weight:700;padding:0 7px;border-radius:999px;border:none;white-space:nowrap}
-.badge.done{color:var(--on-edit);background:var(--edit)}
+.badge.included{color:var(--on-edit);background:var(--edit)}
+.badge.supplement{color:var(--edit-ink);box-shadow:inset 0 0 0 1px var(--edit-line)}
+.badge.built{color:var(--on-donor);background:var(--donor)}
+.badge.foreign{margin-left:4px;color:var(--danger);box-shadow:inset 0 0 0 1px currentColor}
+.origin-filter{flex:none;display:flex;flex-wrap:wrap;gap:4px}
+.origin-filter[hidden]{display:none}
+.origin-filter button{min-height:24px;padding:0 6px;border:1px solid var(--line-strong);border-radius:var(--radius-xs);background:var(--panel);color:var(--ink);font-size:12px;white-space:nowrap}
+.origin-filter button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .badge.todo{color:var(--ink-dim);background:var(--control)}
 .edited-list .item.todo .ch{color:var(--ink-dim)}
 /* ===== PREVIEW ===== */
@@ -353,14 +362,15 @@ input::placeholder{color:var(--ink-faint);opacity:1}
 
 /* ===== CANDIDATE PICKER ===== */
 .msgs .banner .btn{margin:6px 0 2px;min-height:30px;background:var(--panel);border:1px solid var(--line-strong);font-size:12px}
-.pick-row{flex:none;display:flex;gap:14px;padding:12px;background:var(--panel);border:1px solid var(--line)}
+.pick-row{flex:none;display:flex;flex-wrap:wrap;gap:14px;padding:12px;background:var(--panel);border:1px solid var(--line)}
 .pick-ch{flex:none;width:64px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--ink-dim)}
 .pick-ch b{font-size:40px;line-height:1.2;font-weight:400;color:var(--ink)}
+.pick-memo{order:3;flex-basis:100%;margin:0}
 .pick-opts{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
 .pick-opt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border:1px solid var(--line-strong);border-radius:var(--radius-xs);background:var(--panel);color:var(--ink);font-size:12px}
 .pick-opt:hover{background:var(--control)}
 .pick-opt canvas{width:72px;height:72px;border-radius:var(--radius-xs)}
-.pick-tag{white-space:nowrap}
+.pick-tag{text-align:center;line-height:1.4}
 .pick-state{color:var(--ink-dim)}
 .pick-opt[aria-pressed="true"]{border-color:var(--edit-line);box-shadow:0 0 0 1px var(--edit-line);background:var(--edit-soft)}
 .pick-opt[aria-pressed="true"] .pick-state{color:var(--ink);font-weight:700}
@@ -609,11 +619,12 @@ a.link:hover{text-decoration:underline}
         <h2>編集する文字<span class="count" id="countPill"></span></h2>
         <div class="charline">
           <input id="targetInput" placeholder="例：石川啄木" aria-label="旧字体にしたい漢字（複数可）" title="旧字体にしたい漢字を入力します（複数可）。下のリストに並び、先頭の字が開きます。" autocomplete="off">
-          <button class="btn accent fit" id="targetLoad">開く</button>
+          <button class="btn accent fit" id="targetLoad" aria-label="入力した漢字を開く">開く</button>
         </div>
         <button class="linkbtn extlink" id="extOpen">フォントにない漢字を一覧から追加</button>
         <button class="btn donor" id="bulkConvert">旧字体へ一括変換</button>
         <div class="msgs"><div id="targetBanner"></div><div id="bulkBanner"></div></div>
+        <div class="origin-filter" id="originFilter" role="group" aria-label="字の区分で絞り込む" hidden></div>
         <div class="edited-list" id="editedList"></div>
       </section>
     </aside>
@@ -707,8 +718,8 @@ a.link:hover{text-decoration:underline}
       <section class="block">
         <h2>作業ファイル</h2>
         <div class="btnrow files">
-          <button class="btn" id="projSave" title="編集の途中経過を .json に保存します">保存</button>
-          <button class="btn" id="jsonDrop" title="保存した .json を開いて続きから編集します。ここや画面のどこかへドロップしても開けます">開く</button>
+          <button class="btn" id="projSave" aria-label="作業ファイルを保存" title="編集の途中経過を .json に保存します">保存</button>
+          <button class="btn" id="jsonDrop" aria-label="作業ファイルを開く" title="保存した .json を開いて続きから編集します。ここや画面のどこかへドロップしても開けます">開く</button>
           <button class="btn" id="projReuse" title="別のフォントを開いた状態で .json を選ぶと、編集記録を基に旧字体化を自動で再現します">別フォントへ流用</button>
         </div>
         <input type="file" id="projInput" accept=".json" hidden>
@@ -731,6 +742,7 @@ a.link:hover{text-decoration:underline}
       <button class="help-tab" data-tab="edit">字形を直す</button>
       <button class="help-tab" data-tab="save">保存・外字</button>
       <button class="help-tab" data-tab="font">フォントの用意</button>
+      <button class="help-tab" data-tab="ai">AIで操作</button>
       <button class="help-tab" data-tab="ff">OTF⇒TTF変換案内</button>
     </div>
     <div class="help-body">
@@ -748,8 +760,13 @@ a.link:hover{text-decoration:underline}
         </div>
 
         <div class="help-sec">
+          <h3>字の区分（収録字・補充字・組立字）</h3>
+          <p><b>収録字</b>：開いているフォントに入っている字形をそのまま使った字。<b>補充字</b>：フォントにないため、別のフォントから補った字。<b>組立字</b>：部品を組み合わせたり、点を動かしたりして、このツールで作った字。書き出すと、字ごとの区分を「字の区分表（.csv）」に保存します。Excel で開けます。</p>
+        </div>
+
+        <div class="help-sec">
           <h3>フォントにない漢字</h3>
-          <p>Noto Sans JP を開いているときは、入っていない漢字も入力して「開く」だけで追加できます（<span class="kbd">U+9109</span> のような番号でも可）。読めない字は「フォントにない漢字を一覧から追加」で字形を見て選べます。同じデザインの字形があるものは、開いている太さに合わせて追加します。それ以外は「遍黒体」（Regular 相当・中国の字形）で追加するので、形を確認してください。</p>
+          <p>Noto Sans JP を開いているときは、入っていない漢字も入力して「開く」だけで追加できます（<span class="kbd">U+9109</span> のような番号でも可）。読めない字は「フォントにない漢字を一覧から追加」で字形を見て選べます。同じデザインの字形があるものは、開いている太さに合わせて追加します。それ以外は「遍黒体」（Regular 相当・中国の字形）で追加するので、形を確認してください。日本の漢字ではない字は自動では追加せず、「日本以外の漢字」として別に扱います。</p>
         </div>
 
         <div class="help-sec">
@@ -758,6 +775,21 @@ a.link:hover{text-decoration:underline}
           <p><b>一括変換</b>（左の「旧字体へ一括変換」）：未編集の字を候補で自動変換します。候補が複数ある字や文脈依存の字（弁＝辨/瓣/辯、余、予 など）は自動変換せず、変換後に出る「候補を選ぶ」でまとめて選びます。「戻す」1回で、まとめて選ぶ前に戻ります。</p>
           <p><b>おすすめの部品</b>：旧字体の候補がない字（蝉・掴・頬など）では、「部品を借りる」に「使える字」が出ます。押すと部品が表示され、必要な輪郭だけ足すことも、丸ごと置き換えることもできます。</p>
           <p><b>部品一覧</b>：右の「部品を借りる」の「部品一覧」で、旧字体作成によく使う偏旁・要素を一覧から選べます。字形は読み込んだフォントから採るので、明朝／ゴシック等に自動で揃います。</p>
+        </div>
+      </div>
+
+      <div class="help-panel" id="helpPanel-ai">
+        <div class="help-sec">
+          <h3>AIに操作してもらう</h3>
+          <p>画面のボタンを押す代わりに、ページ内の命令 <span class="kbd">window.kyujitai</span> を使います。手順書は <b>AGENTS.md</b> です。命令の一覧は <span class="kbd">await kyujitai.help()</span> で出ます。</p>
+          <p><b>1回で書き出す例</b></p>
+          <pre class="code">await kyujitai.run({
+  font: "Noto Sans JP Regular",
+  chars: "国学 弁論",
+  choices: { "弁": "辯" },
+  export: { name: "Noto Sans JP Kyujitai", weights: ["Bold"] }
+})</pre>
+          <p>候補を決められない字や、部品から組み立てる字があると、書き出さずに、その字の一覧を返します。一覧を見て候補を指定し、もう一度実行します。</p>
         </div>
       </div>
 
@@ -964,8 +996,12 @@ a.link:hover{text-decoration:underline}
   <div class="modal exp-modal">
     <div class="exp-head">
       <h2>フォントにない漢字</h2>
-      <p class="hint" style="margin:2px 0 0">追加したい字を選びます。読めない字や、変換で出せない字もここから選べます。</p>
+      <p class="hint" style="margin:2px 0 0">追加したい字を選びます。「日本の漢字」は、日本の文字規格や戸籍などで使われる字です。</p>
       <div class="ext-nav">
+        <div class="seg" id="extScope" role="group" aria-label="漢字の種類">
+          <button data-scope="ja" aria-pressed="true">日本の漢字</button>
+          <button data-scope="foreign" aria-pressed="false">日本以外の漢字</button>
+        </div>
         <select class="preset-select" id="extGroup" aria-label="漢字の範囲"></select>
         <button class="btn" id="extPrev">前へ</button>
         <span id="extPageNo"></span>
@@ -1018,6 +1054,7 @@ a.link:hover{text-decoration:underline}
         <h3>同時出力（TTFと一緒に）</h3>
         <div class="exp-batch">
         <label class="exp-opt"><input type="checkbox" id="expWithJson" checked>設定復元用のJSON</label>
+        <label class="exp-opt"><input type="checkbox" id="expWithReport" checked>字の区分表（.csv）</label>
         <label class="exp-opt"><input type="checkbox" id="expWithTte">外字ファイル（.tte）</label>
         <label class="exp-opt"><input type="checkbox" id="expWithChars">編集済みの漢字一覧（.txt）</label>
         </div>
@@ -1182,10 +1219,60 @@ a.link:hover{text-decoration:underline}
    CONFIG
 ========================================================================= */
 const USER_SETTINGS = {
+  api:{
+    imageRows:["上段：元の字形","下段：編集後の字形"],
+    errors:{
+      font:(n)=>`フォント「${n}」が見つかりません。fonts() で一覧を確認してください。`,
+      fontLoad:(n)=>`フォント「${n}」を読み込めませんでした。起動.bat などのWebサーバー経由で開いているか確認してください。`,
+      noFont:"先に openFont() でフォントを開いてください。",
+      extFont:"字形を補えるのは Noto Sans JP だけです。",
+      choice:(c,w)=>`「${c}」に指定した「${w}」は使えません。inspect("${c}") の candidates を確認してください。`,
+      missing:(c)=>`「${c}」の字形がありません。`,
+      parts:"部品を1つ以上指定してください。",
+      contour:"部品の輪郭番号が正しくありません。contours() で確認してください。",
+      weight:(w,a)=>`太さ「${w}」はありません。使えるのは ${a.join("、")||"（なし）"} です。`,
+      check:(a)=>`書き出し前の確認で問題があります：${a.join("／")||"フォント名を確認してください（半角英数字）"}`,
+      exportFail:(m)=>`書き出せませんでした。${m}`,
+      stop:"人の判断が必要な字があるため、書き出していません。choices・compose・add で指定するか、ignore に入れてください。"
+    },
+    help:{
+      guide:"AGENTS.md",
+      note:"すべて await が必要です。戻り値は {ok:true, …} または {ok:false, error}。文字の指定は漢字か U+XXXX。",
+      commands:{
+        "run({font,chars,choices,compose,add,ignore,export})":"フォントを開いて変換し、書き出すまでを1回で行う。判断が必要な字があれば書き出さずに waiting を返す",
+        "fonts()":"使えるフォントの一覧",
+        "openFont(name)":"フォントを開く。例 openFont('Noto Sans JP Regular')",
+        "inspect(text)":"字ごとの状態・旧字体の候補・注意点を調べる（変更しない）",
+        "convert(text, choices)":"旧字体に変換する。例 convert('国弁',{弁:'辯'})。choices の値は字・U+XXXX・VS番号",
+        "add(text, {allowForeign})":"フォントにない漢字を補う。日本以外の漢字は allowForeign:true のときだけ",
+        "contours(char)":"字の輪郭（部品）の番号と位置。1em=1000",
+        "compose(char, parts)":"部品から字を組み立てる。例 compose('頬',[{from:'頰'}])。parts は {from, contours:[番号], box:[左,下,右,上]} または {from, contours, dx, dy}",
+        "image(text, {size})":"字形を画像（PNG）で返す。上段が元、下段が編集後",
+        "list()":"編集中の字と区分（収録字・補充字・組立字）",
+        "remove(text)":"字をリストから外して元に戻す",
+        "undo()":"直前の操作を1つ戻す",
+        "check(options)":"書き出し前の確認だけを行う",
+        "exportFont({name,nameJa,weights,json,report,tte,chars,sample,data})":"書き出して保存する。data:true で中身を base64 でも返す",
+        "save() / load(project)":"作業データの取得と復元"
+      }
+    }
+  },
+  oldForms:{
+    official:"亜亞 悪惡 圧壓 囲圍 医醫 為爲 壱壹 逸\uFA67 隠隱 栄榮 営營 衛衞 駅驛 謁\uFA62 円圓 塩鹽 縁緣 艶艷 応應 欧歐 殴毆 桜櫻 奥奧 横橫 温溫 穏穩 仮假 価價 禍\uFA52 画畫 会會 悔\uFA3D 海\uFA45 絵繪 壊壞 懐懷 慨\uFA3E 概槪 拡擴 殻殼 覚覺 学學 岳嶽 楽樂 喝\uFA36 渇渴 褐\uFA60 缶罐 巻卷 陥陷 勧勸 寛寬 漢\uFA47 関關 歓歡 観觀 気氣 祈\uFA4E 既\uFA42 帰歸 亀龜 器\uFA38 偽僞 戯戲 犠犧 旧舊 拠據 挙擧 虚虛 峡峽 挟挾 狭狹 郷鄕 響\uFA69 暁曉 勤\uFA34 謹\uFA63 区區 駆驅 勲勳 薫薰 径徑 茎莖 恵惠 掲揭 渓溪 経經 蛍螢 軽輕 継繼 鶏鷄 芸藝 撃擊 欠缺 研硏 県縣 倹儉 剣劍 険險 圏圈 検檢 献獻 権權 顕顯 験驗 厳嚴 広廣 効效 恒恆 黄黃 鉱鑛 号號 国國 黒黑 穀\uFA54 砕碎 済濟 斎齋 剤劑 殺\uF970 雑雜 参參 桟棧 蚕蠶 惨慘 賛贊 残殘 糸絲 祉\uFA4D 視\uFA61 歯齒 児兒 辞辭 湿濕 実實 写寫 社\uFA4C 者\uFA5B 煮\uFA48 釈釋 寿壽 収收 臭\uFA5C 従從 渋澁 獣獸 縦縱 祝\uFA51 粛肅 処處 暑\uFA43 署\uFA5A 緒緖 諸\uFA22 叙敍 将將 祥\uFA1A 称稱 渉涉 焼燒 証證 奨奬 条條 状狀 乗乘 浄淨 剰剩 畳疊 縄繩 壌壤 嬢孃 譲讓 醸釀 触觸 嘱囑 神\uFA19 真眞 寝寢 慎愼 尽盡 図圖 粋粹 酔醉 穂穗 随隨 髄髓 枢樞 数數 瀬瀨 声聲 斉齊 静靜 窃竊 摂攝 節\uFA56 専專 浅淺 戦戰 践踐 銭錢 潜潛 繊纖 禅禪 祖\uFA50 双雙 壮壯 争爭 荘莊 捜搜 挿插 巣巢 曽曾 痩瘦 装裝 僧\uFA31 層\uFA3B 総總 騒騷 増增 憎\uFA3F 蔵藏 贈\uFA65 臓臟 即卽 属屬 続續 堕墮 対對 体體 帯帶 滞滯 台臺 滝瀧 択擇 沢澤 担擔 単單 胆膽 嘆\uFA37 団團 断斷 弾彈 遅遲 痴癡 虫蟲 昼晝 鋳鑄 著\uFA5F 庁廳 徴徵 聴聽 懲\uFA40 勅敕 鎮鎭 塚\uFA10 逓遞 鉄鐵 点點 転轉 伝傳 都\uFA26 灯燈 当當 党黨 盗盜 稲稻 闘鬭 徳德 独獨 読讀 突\uFA55 届屆 難\uFA68 弐貳 悩惱 脳腦 覇霸 拝拜 廃廢 売賣 梅\uFA44 麦麥 発發 髪髮 抜拔 繁\uFA59 晩晚 蛮蠻 卑\uFA35 秘祕 碑\uFA4B 浜濱 賓\uFA64 頻\uFA6A 敏\uFA41 瓶甁 侮\uFA30 福\uFA1B 払拂 仏佛 併倂 並竝 塀\uFA39 餅餠 辺邊 変變 弁辨瓣辯 勉\uFA33 歩步 宝寶 豊豐 褒襃 墨\uFA3A 翻飜 毎每 万萬 満滿 免\uFA32 麺麵 黙默 弥彌 訳譯 薬藥 与與 予豫 余餘 誉譽 揺搖 様樣 謡謠 来來 頼賴 乱亂 覧覽 欄\uF91D 竜龍 隆\uF9DC 虜\uF936 両兩 猟獵 緑綠 涙淚 塁壘 類\uF9D0 礼禮 励勵 戻戾 霊靈 齢齡 暦曆 歴歷 恋戀 練\uFA57 錬鍊 炉爐 労勞 郎郞 朗\uF929 廊\uF928 楼樓 録錄 湾灣",
+    choose:"弁台余予",
+    notes:{
+      "弁":"意味で字が変わります。弁別・弁償は辨、花弁は瓣、弁論・弁護は辯。",
+      "台":"台地・灯台などは臺。台風は颱風。",
+      "余":"「残り」の意味は餘。「われ」の意味の余はそのまま。",
+      "予":"「あらかじめ」の意味は豫。「われ」の意味の予はそのまま。",
+      "芸":"「芸亭（うんてい）」の芸は、もともと芸と書く別の字なので旧字体にしません。",
+      "欠":"「欠伸（あくび）」の欠は別の字なので、そのままです。"
+    }
+  },
   sfnt:{ maxpNumGlyphs:4, metricCount:34, postNoNames:0x00030000, postHeader:32, perGlyphTables:["hdmx","LTSH","VDMX"], originSample:0x56FD, originRatio:0.88 },
   layout:{ stackMax:860, previewRailMax:1500 },
   ext:{
-    dir:"ext/", index:"ext/index.json", magic:0x4B4A5831, chunkBits:12, upm:1000, pageSize:120, miniSize:56,
+    dir:"ext/", index:"ext/index.json", japanese:"ext/ja.json", magic:0x4B4A5831, chunkBits:12, upm:1000, pageSize:120, miniSize:56,
     family:/Noto ?Sans ?(CJK ?)?JP/i,
     ranges:[[0x3400,0x4DBF],[0x4E00,0x9FFF],[0xF900,0xFAD9],[0x20000,0x3FFFF]],
     weights:[[100,0],[200,0.08],[300,0.16],[400,0.39],[500,0.56],[600,0.67],[700,0.78],[800,0.89],[900,1]],
@@ -1232,12 +1319,32 @@ const USER_SETTINGS = {
     extLoading:"このフォントにない字の字形を読み込んでいます…",
     extAdded:(s)=>`フォントになかった ${s} を、同じデザインの字形で追加しました。`,
     extAddedPlan:(s)=>`${s} は「遍黒体」の字形で追加しました。中国の字形なので確認してください。`,
-    extBadge:"追加済み",
     extPlanWeight:"太さは Regular 相当のままです。",
     extFail:(s)=>`${s} の字形を読み込めませんでした。「起動.bat」から開いているか確認してください。`,
     extOnlyNoto:"「フォントにない漢字」は、Noto Sans JP を開いているときに使えます。",
     extFull:"1つのフォントに入れられる字数の上限に達したため、これ以上追加できません。",
-    extGroup:(src,from,to,n)=>`${src==="noto"?"同じデザイン":"遍黒体"}　U+${from}〜${to}（${n.toLocaleString()}字）`,
+    extForeign:(s)=>`${s} は日本の漢字ではないため、追加していません。`,
+    extForeignAdd:"日本以外の漢字として追加",
+    extBadgeForeign:"日本以外",
+    origins:{
+      included:{name:"収録字",badge:"収録字",note:"元のフォントに入っている字形"},
+      supplement:{name:"補充字",badge:"補充字",note:"元のフォントにないため、別のフォントから補った字形"},
+      built:{name:"組立字",badge:"組立字",note:"このツールで組み立てた・手を加えた字形"},
+      none:{name:"未対応",badge:"未編集",note:"元の字形のまま"}
+    },
+    originAll:"すべて",
+    sources:{noto:"Noto Sans CJK JP", plan:"遍黒体（Plangothic）"},
+    basis:{official:"常用漢字表（康熙字典体）", tool:"ツールの登録（常用漢字表にない対応）", variant:"フォント内の異体字", chosen:"指定による置換（対応表にない）", none:""},
+    tagOfficial:(u)=>`常用漢字表の旧字体 ${u}`, tagOld:(u)=>`旧字体（表外） ${u}`,
+    how:{same:"元の字形のまま", replace:(c)=>`「${c}」の字形に置換`, variant:(c,v)=>`「${c}」の異体字（${v}）に置換`, add:"字形を追加", parts:(a)=>`${a.map(c=>`「${c}」`).join("")}の部品を使って組み立て`, manual:"手作業で編集", edited:(b)=>`${b}のあと手作業で調整`},
+    warnBase:"開いたフォントが同梱の元フォントではないため、収録字かどうかは保証できません",
+    warnPlan:"中国の標準字形・Regular 相当の太さなので、形の確認が必要",
+    warnBuilt:"このツールで作った字形なので、見本との照合が必要",
+    warnNotDone:"旧字体になっていません（元の字形のまま）",
+    reportHead:["ファイル","字","コード","区分","元のフォントに収録","日本の漢字","使った字形の元","作り方","旧字体の根拠","確認事項"],
+    reportSaved:(n,c)=>`${n} を保存しました（${c}）。`,
+    originCount:(o)=>`収録字 ${o.included}字・補充字 ${o.supplement}字・組立字 ${o.built}字`,
+    extGroup:(src,from,to,n)=>`${src==="noto"?"同じデザイン":"遍黒体の字形"}　U+${from}〜${to}（${n.toLocaleString()}字）`,
     extPage:(a,b)=>`${a} / ${b} ページ`,
     extApply:(n)=>n?`選んだ字を追加（${n}字）`:"選んだ字を追加",
     extNone:"なし",
@@ -1454,6 +1561,7 @@ class TTFFont{
   oldFormCodepoints(cp){
     const out=[]; const seen=new Set();
     const push=(o)=>{ if(o!=null && this.cmapMap.has(o) && !seen.has(o)){ seen.add(o); out.push(o); } };
+    for(const o of TTFFont.OFFICIAL.get(cp)||[]) push(o);
     push(TTFFont.NEW_TO_OLD[cp]);
     const arr=TTFFont.NEW_TO_OLD_MULTI[cp]; if(arr) for(const o of arr) push(o);
     return out;
@@ -1596,10 +1704,10 @@ class TTFFont{
 
   setEdited(gid, contours){ this.editedGlyphs.set(gid, this._round(contours)); this.editVersion=(this.editVersion||0)+1; }
   clearEdited(gid){ this.editedGlyphs.delete(gid); this.editVersion=(this.editVersion||0)+1; }
-  addGlyph(cp,contours){
+  addGlyph(cp,contours,src="",ja=true){
     if(this.numGlyphs>=0xffff) return -1;
     const gid=this.numGlyphs++;
-    this.added.set(gid,{cp,contours:this._round(contours)}); this.cmapMap.set(cp,gid);
+    this.added.set(gid,{cp,contours:this._round(contours),src,ja}); this.cmapMap.set(cp,gid);
     return gid;
   }
   _round(cs){ return cs.map(c=>c.map(p=>({x:Math.round(p.x),y:Math.round(p.y),on:!!p.on}))); }
@@ -1937,6 +2045,14 @@ class ExtGlyphs{
     const [a,ta]=w[i-1],[b,tb]=w[i]; return ta+(tb-ta)*(weight-a)/(b-a);
   }
   async index(){ if(!this._index) this._index=JSON.parse(new TextDecoder().decode(await this.fetchFile(USER_SETTINGS.ext.index))); return this._index; }
+  async japanese(){
+    if(!this._japanese){
+      const d=JSON.parse(new TextDecoder().decode(await this.fetchFile(USER_SETTINGS.ext.japanese))), set=new Set(); let cp=0;
+      for(let i=0;i<d.runs.length;i+=2){ cp+=d.runs[i]; for(let k=0;k<d.runs[i+1];k++) set.add(cp++); }
+      this._japanese={set,counts:d.counts};
+    }
+    return this._japanese;
+  }
   async chunk(src,key){
     const id=src+"-"+key;
     if(!this.chunks.has(id)){
@@ -1952,7 +2068,7 @@ class ExtGlyphs{
     const index=await this.index(), key=(cp>>USER_SETTINGS.ext.chunkBits).toString(16).padStart(2,"0");
     for(const src of ["noto","plan"]){
       if(!index[src][key]) continue;
-      const c=await this.chunk(src,key); if(c.map.has(cp)) return {src,chunk:c};
+      const c=await this.chunk(src,key); if(c.map.has(cp)) return {src,chunk:c,ja:(await this.japanese()).set.has(cp)};
     }
     return null;
   }
@@ -1965,6 +2081,7 @@ class ExtGlyphs{
 }
 
 TTFFont.NEW_TO_OLD=(function(){ const s="国國学學体體気氣数數桜櫻医醫円圓声聲売賣広廣従從戦戰検檢権權残殘沢澤浜濱発發県縣真眞経經続續総總観觀読讀豊豐転轉軽輕鉄鐵関關険險雑雜静靜駅驛験驗髪髮黒黑歯齒竜龍仏佛会會伝傳価價剣劍労勞勧勸参參号號営營図圖団團圧壓変變実實対對専專将將属屬庁廳応應悪惡払拂拡擴断斷旧舊昼晝暦曆様樣歴歷毎每浅淺済濟温溫湾灣満滿灯燈点點焼燒状狀独獨獣獸礼禮禅禪称稱穂穗窃竊絵繪継繼縦縱繊纖聴聽胆膽脳腦臓臟舎舍芸藝荘莊薬藥虚虛虫蟲蛍螢装裝覧覽触觸訳譯証證譲讓辞辭郷鄉酔醉釈釋銭錢録錄隠隱霊靈頼賴顕顯騒騷駆驅麦麥黄黃齢齡廃廢弾彈径徑恵惠戸戶捜搜摂攝暁曉曽曾楼樓歓歡殻殼浄淨渇渴渋澀滝瀧炉爐犠犧猟獵畳疊秘祕穏穩縄繩缶罐翻飜茎莖蚕蠶覇霸誉譽謡謠践踐鋳鑄鎮鎭陥陷鶏鷄寿壽巻卷帯帶帰歸拝拜掲揭揺搖横橫楽樂蔵藏斎齋賛贊双雙壊壞壮壯囲圍桟棧湿濕争爭党黨条條乱亂徳德弥彌万萬亜亞斉齊児兒徴徵与與挙擧覚覺献獻収收単單択擇拠據亀龜尽盡巌巖圏圈塩鹽勲勳勅敕画畫両兩並竝乗乘仮假余餘併倂倹儉偽僞内內冊册写寫処處剤劑剰剩励勵効效区區即卽叙敍台臺嘱囑尭堯堕墮塁壘増增壌壤壱壹奥奧奨奬姫姬婿壻嬢孃宝寶寛寬寝寢当當尚尙巣巢厳嚴届屆岳嶽峡峽弐貳彦彥恒恆悩惱恋戀悦悅惨慘慎愼懐懷戯戲戻戾抜拔担擔挟挾挿插撃擊教敎晋晉晩晚来來枢樞栄榮概槪欠缺欧歐歩步殴毆没沒涙淚渉涉渓溪清淸滞滯潜潛瀬瀨為爲狭狹瑶瑤瓶甁産產痴癡盗盜研硏砕碎禄祿税稅稲稻穣穰粋粹糸絲緒緖緑綠縁緣聡聰粛肅脱脫舗舖艶艷薫薰蛮蠻衛衞褒襃辺邊逓遞遥遙遅遲郎郞醸釀鉱鑛鋭銳錬鍊闘鬪随隨隣鄰隷隸青靑顔顏飲飮餅餠髄髓黙默告吿屡屢亘亙刃刄呉吳回囘妊姙娯娛強强携攜歳歲糾糺絶絕萌萠説說祷禱鎌鐮閲閱麺麵祢禰"; const m={}; for(let i=0;i+1<s.length;i+=2){ m[s.charCodeAt(i)]=s.charCodeAt(i+1); } return m; })();
+TTFFont.OFFICIAL=new Map(USER_SETTINGS.oldForms.official.split(" ").map(x=>{ const [k,...v]=[...x].map(c=>c.codePointAt(0)); return [k,v]; }));
 TTFFont.NEW_TO_OLD_MULTI=(function(){ const map={"弁":["辨","瓣","辯"],"台":["臺","颱"],"余":["餘"],"予":["豫"],"渋":["澁","澀"],"郷":["鄕"]}; const out={}; for(const k in map){ out[k.codePointAt(0)]=map[k].map(c=>c.codePointAt(0)); } return out; })();
 
 /* =========================================================================
@@ -3129,13 +3246,15 @@ class App{
     this.$("projReuse").onclick=()=>this.$("reuseInput").click();
     this.$("reuseInput").onchange=(e)=>{ if(e.target.files[0]) this.reuseProject(e.target.files[0]); };
     this.$("bulkConvert").onclick=()=>this.bulkConvert();
+    this.composeUpm=USER_SETTINGS.ext.upm;
     this.ext=new ExtGlyphs(path=>this._fetchFontPath(path));
     this.$("extOpen").onclick=()=>this.openExtBrowser();
     this.$("extGroup").onchange=()=>{ this._extPage=0; this._renderExt(); };
     this.$("extPrev").onclick=()=>{ this._extPage--; this._renderExt(); };
     this.$("extNext").onclick=()=>{ this._extPage++; this._renderExt(); };
     this.$("extCancel").onclick=()=>this.$("extOverlay").classList.remove("show");
-    this.$("extApply").onclick=()=>{ this.$("extOverlay").classList.remove("show"); this.openTarget([...this._extSel].map(cp=>String.fromCodePoint(cp)).join("")); };
+    this.$("extApply").onclick=()=>{ this.$("extOverlay").classList.remove("show"); this._openWithExt([...this._extSel].map(cp=>String.fromCodePoint(cp)).join(""),"ext",true); };
+    this.$("extScope").querySelectorAll("button").forEach(b=>b.onclick=()=>this.setExtScope(b.dataset.scope));
     this.setRail(false);
     this.$("railToggle").onclick=()=>this.setRail(!this._isRail());
     this.$("pickCancel").onclick=()=>this.$("pickOverlay").classList.remove("show");
@@ -3193,14 +3312,21 @@ class App{
   }
   _candidateList(cp){
     const list=[], ch=String.fromCodePoint(cp);
-    for(const oldCP of this.font.oldFormCodepoints(cp)){ const g=this.font.cmapMap.get(oldCP); if(g!=null) list.push({gid:g, ch:String.fromCodePoint(oldCP), tag:"旧字体 U+"+oldCP.toString(16).toUpperCase(), recipe:{op:"variant-oldcp", oldCP}}); }
-    for(const v of this.font.variantsFor(cp)) list.push({gid:v.gid, ch, tag:"異体字 "+this._vsLabel(v.vs), recipe:{op:"variant-ivs", vs:v.vs}});
+    const S=USER_SETTINGS.strings, official=TTFFont.OFFICIAL.get(cp)||[], seen=new Set([this.font.cmapMap.get(cp)]);
+    const push=(c)=>{ if(!seen.has(c.gid)){ seen.add(c.gid); list.push(c); } };
+    for(const oldCP of this.font.oldFormCodepoints(cp)){
+      const u="U+"+oldCP.toString(16).toUpperCase(), ok=official.includes(oldCP);
+      push({gid:this.font.cmapMap.get(oldCP), ch:String.fromCodePoint(oldCP), tag:ok?S.tagOfficial(u):S.tagOld(u), basis:ok?"official":"tool", recipe:{op:"variant-oldcp", oldCP}});
+    }
+    for(const v of this.font.variantsFor(cp)) push({gid:v.gid, ch, tag:"異体字 "+this._vsLabel(v.vs), basis:"variant", recipe:{op:"variant-ivs", vs:v.vs}});
     return list;
   }
   _firstCandidate(cp){
     const list=this._candidateList(cp);
     if(!list.length) return null;
-    return list.length>1 || TTFFont.NEW_TO_OLD_MULTI[cp] ? {ambiguous:true} : list[0];
+    if(USER_SETTINGS.oldForms.choose.includes(String.fromCodePoint(cp))) return {ambiguous:true};
+    const official=list.filter(c=>c.basis==="official"); if(official.length===1) return official[0];
+    return list.length>1 ? {ambiguous:true} : list[0];
   }
   _replaceMany(items,key){
     const batch=[];
@@ -3221,7 +3347,8 @@ class App{
     const body=this.$("pickBody"); body.innerHTML="";
     for(const cp of cps){
       const row=document.createElement("div"); row.className="pick-row";
-      row.innerHTML=`<div class="pick-ch"><b>${String.fromCodePoint(cp)}</b><span>元の字</span></div><div class="pick-opts" role="group" aria-label="「${String.fromCodePoint(cp)}」の候補"></div>`;
+      const memo=USER_SETTINGS.oldForms.notes[String.fromCodePoint(cp)]||"";
+      row.innerHTML=`<div class="pick-ch"><b>${String.fromCodePoint(cp)}</b><span>元の字</span></div>${memo?`<p class="hint pick-memo">${memo}</p>`:""}<div class="pick-opts" role="group" aria-label="「${String.fromCodePoint(cp)}」の候補"></div>`;
       for(const c of this._candidateList(cp)){
         const b=document.createElement("button"); b.className="pick-opt"; b.setAttribute("aria-pressed","false");
         const cv=document.createElement("canvas"), t=document.createElement("span"); t.className="pick-tag"; t.textContent=`${c.ch} ${c.tag}`;
@@ -3370,7 +3497,7 @@ class App{
     const m=document.querySelector(".main"), S=USER_SETTINGS.strings;
     if(on && window.innerWidth<=USER_SETTINGS.layout.stackMax) return;
     m.classList.toggle("rail",on); this._railAuto=on&&auto;
-    const b=this.$("railToggle"); b.textContent=on?S.railOpen:S.railClose; b.setAttribute("aria-expanded",String(!on));
+    const b=this.$("railToggle"); b.textContent=on?S.railOpen:S.railClose; b.setAttribute("aria-expanded",String(!on)); b.setAttribute("aria-label",on?S.railOpenTip:S.railCloseTip);
     b.title=on?S.railOpenTip:S.railCloseTip;
   }
   _isRail(){ return document.querySelector(".main").classList.contains("rail"); }
@@ -3808,16 +3935,68 @@ class App{
       this.banner("fontBanner","err", map[err&&err.code] || S.parseFail);
     }
   }
+  // ORIGIN OF GLYPHS
+  _sameContours(a,b){ return a.length===b.length&&a.every((c,i)=>c.length===b[i].length&&c.every((p,k)=>{ const q=b[i][k]; return p.x===q.x&&p.y===q.y&&!!p.on===!!q.on; })); }
+  _basisOf(cp,usedCP,op){
+    if(usedCP!=null&&(TTFFont.OFFICIAL.get(cp)||[]).includes(usedCP)) return "official";
+    if(op==="variant-ivs") return "variant";
+    return usedCP!=null&&(TTFFont.NEW_TO_OLD[cp]===usedCP||(TTFFont.NEW_TO_OLD_MULTI[cp]||[]).includes(usedCP))?"tool":usedCP!=null?"chosen":"none";
+  }
+  originOf(cp,font=this.font,recipes=this.recipes){
+    const S=USER_SETTINGS.strings, H=S.how, gid=font.cmapMap.get(cp), cs=font.editedGlyphs.get(gid), r=recipes.get(gid)||{}, own=font.added.get(gid);
+    const ja=own?own.ja:true, base={ja,included:!own};
+    if(!cs) return {...base,key:"none",source:"",how:H.same,basis:"none"};
+    const hit=(g,how,usedCP,op)=>{ const a=font.added.get(g); return {...base,key:a?"supplement":"included",src:a?a.src:"",source:a?S.sources[a.src]:font.readFontInfo().family,how,basis:this._basisOf(cp,usedCP,op)}; };
+    const same=g=>g!=null&&g>=0&&cs.length>0&&this._sameContours(cs,font._rawContours(g,0));
+    const usedCP=r.oldCP!=null?r.oldCP:r.donorCP, used=usedCP!=null?font.cmapMap.get(usedCP):null;
+    if(same(used)) return hit(used,H.replace(String.fromCodePoint(usedCP)),usedCP);
+    const ch=String.fromCodePoint(cp), variants=font.variantsFor(cp);
+    const v=variants.find(x=>x.vs===r.vs&&same(x.gid));
+    if(v) return hit(v.gid,H.variant(ch,this._vsLabel(v.vs)),null,"variant-ivs");
+    if(same(gid)) return hit(gid,own?H.add:H.same,null);
+    const old=font.oldFormCodepoints(cp).find(o=>same(font.cmapMap.get(o)));
+    if(old!=null) return hit(font.cmapMap.get(old),H.replace(String.fromCodePoint(old)),old);
+    const w=variants.find(x=>same(x.gid)); if(w) return hit(w.gid,H.variant(ch,this._vsLabel(w.vs)),null,"variant-ivs");
+    const partCps=r.op==="compose"?[...new Set(r.parts.map(p=>p.cp))]:r.op==="donor-parts"&&r.donorCP!=null?[r.donorCP]:[];
+    const start=partCps.length?H.parts(partCps.map(c=>String.fromCodePoint(c))):usedCP!=null?H.replace(String.fromCodePoint(usedCP)):own?H.add:"";
+    const usesPlan=[cp,...partCps,usedCP].some(c=>{ const a=c!=null&&font.added.get(font.cmapMap.get(c)); return a&&a.src==="plan"; });
+    return {...base,key:"built",src:usesPlan?"plan":"",source:"",how:!start?H.manual:r.manual||!partCps.length?H.edited(start):start,basis:"none"};
+  }
+  reportRows(file,font=this.font,recipes=this.recipes,cps=this.worklist,verified=this._baseVerified(this.fontPath)){
+    const S=USER_SETTINGS.strings;
+    return cps.map(cp=>{
+      const o=this.originOf(cp,font,recipes), ch=String.fromCodePoint(cp), checks=[];
+      if(!verified&&o.key==="included") checks.push(S.warnBase);
+      if(o.key==="built") checks.push(S.warnBuilt);
+      if(o.src==="plan") checks.push(S.warnPlan);
+      if(o.key==="none") checks.push(S.warnNotDone);
+      if(USER_SETTINGS.oldForms.notes[ch]&&o.key!=="none") checks.push(USER_SETTINGS.oldForms.notes[ch]);
+      return {file,char:ch,code:"U+"+cp.toString(16).toUpperCase().padStart(4,"0"),category:S.origins[o.key].name,inBaseFont:o.included,japanese:o.ja,source:o.source,method:o.how,basis:S.basis[o.basis],checks};
+    });
+  }
+  _baseVerified(path){ return !!path&&path.startsWith("ofl/"); }
+  _originCounts(){ const n={included:0,supplement:0,built:0,none:0}; for(const cp of this.worklist) n[this.originOf(cp).key]++; return n; }
+  _reportCsv(rows){
+    const q=v=>`"${String(v).replace(/"/g,'""')}"`, yn=v=>v?"○":"×";
+    return "\uFEFF"+[USER_SETTINGS.strings.reportHead,...rows.map(r=>[r.file,r.char,r.code,r.category,yn(r.inBaseFont),yn(r.japanese),r.source,r.method,r.basis,r.checks.join(" / ")])].map(x=>x.map(q).join(",")).join("\r\n")+"\r\n";
+  }
+  _exportReport(rows,stamp){
+    const S=USER_SETTINGS.strings, name=this._exportBase()+"-report-"+stamp+".csv", o=this._originCounts();
+    this._downloadBlob(new Blob([this._reportCsv(rows)],{type:"text/csv;charset=utf-8"}),name);
+    this.$("exportBanner").insertAdjacentHTML("beforeend",`<div class="banner ok">${S.reportSaved(name,S.originCount(o))}</div>`);
+  }
+
   // CHARACTERS MISSING FROM THE FONT
-  async _ensureExt(font,cps){
-    const got={noto:[],plan:[],fail:[],full:false};
+  async _ensureExt(font,cps,foreign=true){
+    const got={noto:[],plan:[],fail:[],foreign:[],full:false};
     if(!ExtGlyphs.supports(font)) return got;
     for(const cp of new Set(cps)){
       if(font.cmapMap.has(cp)||!ExtGlyphs.isKanji(cp)) continue;
       try{
         const hit=await this.ext.find(cp);
         if(!hit||font.cmapMap.has(cp)) continue;
-        if(font.addGlyph(cp,this.ext.contours(hit.chunk,cp,font))<0){ got.full=true; break; }
+        if(!hit.ja&&!foreign){ got.foreign.push(cp); continue; }
+        if(font.addGlyph(cp,this.ext.contours(hit.chunk,cp,font),hit.src,hit.ja)<0){ got.full=true; break; }
         got[hit.src].push(cp);
       }catch(e){ got.fail.push(cp); }
     }
@@ -3825,7 +4004,7 @@ class App{
   }
   _projectCps(data,extra=[]){
     const cps=[...extra]; for(const k of [...Object.keys(data.glyphs||{}),...Object.keys(data.recipes||{})]) if(k[0]==="u") cps.push(parseInt(k.slice(1),10));
-    for(const r of Object.values(data.recipes||{})) if(r&&r.donorCP!=null) cps.push(r.donorCP);
+    for(const r of Object.values(data.recipes||{})) { if(r&&r.donorCP!=null) cps.push(r.donorCP); if(r&&r.parts) for(const p of r.parts) cps.push(p.cp); }
     return cps;
   }
   _activateAdded(cp){
@@ -3833,14 +4012,15 @@ class App{
     if(!this.font.added.has(gid)||this.font.editedGlyphs.has(gid)) return;
     this.font.setEdited(gid,this.font._rawContours(gid,0)); this.setRecipe(gid,{op:"ext"});
   }
-  async _openWithExt(raw,text){
+  async _openWithExt(raw,text,foreign=false){
     const S=USER_SETTINGS.strings, font=this.font;
     this.banner("targetBanner","ok",S.extLoading);
-    const got=await this._ensureExt(font,[...raw].map(c=>c.codePointAt(0)));
+    const got=await this._ensureExt(font,[...raw].map(c=>c.codePointAt(0)),foreign);
     if(font!==this.font) return;
     const names=a=>a.slice(0,6).map(cp=>String.fromCodePoint(cp)).join("・")+(a.length>6?` ほか${a.length-6}字`:"");
-    const notes=[got.noto.length?S.extAdded(names(got.noto)):"", got.plan.length?S.extAddedPlan(names(got.plan))+(font.extWeight!==USER_SETTINGS.ext.planWeight?S.extPlanWeight:""):"", got.fail.length?S.extFail(names(got.fail)):"", got.full?S.extFull:""].filter(Boolean);
-    this.openTarget(raw,{notes,warn:got.plan.length>0||got.fail.length>0||got.full});
+    const notes=[got.noto.length?S.extAdded(names(got.noto)):"", got.plan.length?S.extAddedPlan(names(got.plan))+(font.extWeight!==USER_SETTINGS.ext.planWeight?S.extPlanWeight:""):"", got.fail.length?S.extFail(names(got.fail)):"", got.full?S.extFull:"", got.foreign.length?`${S.extForeign(names(got.foreign))}<button class="btn" id="foreignAdd">${S.extForeignAdd}</button>`:""].filter(Boolean);
+    this.openTarget(raw,{notes,foreign:got.foreign,warn:got.plan.length>0||got.fail.length>0||got.foreign.length>0||got.full});
+    if(got.foreign.length) this.$("foreignAdd").onclick=()=>this._openWithExt(got.foreign.map(cp=>String.fromCodePoint(cp)).join(""),"ext",true);
     if(!text) this.$("targetInput").value="";
   }
   async openExtBrowser(){
@@ -3848,17 +4028,23 @@ class App{
     if(!this.font){ this.banner("targetBanner","warn",S.needFontFirst); return; }
     if(!ExtGlyphs.supports(this.font)){ this.banner("targetBanner","warn",S.extOnlyNoto); return; }
     let index; try{ index=await this.ext.index(); }catch(e){ this.banner("targetBanner","err",S.extFail("一覧")); return; }
-    const bits=USER_SETTINGS.ext.chunkBits, hex=v=>v.toString(16).toUpperCase();
-    this.$("extGroup").innerHTML=["noto","plan"].map(src=>Object.keys(index[src]).sort().map(key=>{ const a=parseInt(key,16)<<bits; return `<option value="${src}-${key}">${S.extGroup(src,hex(a),hex(a+(1<<bits)-1),index[src][key])}</option>`; }).join("")).join("");
-    this._extSel=new Set(); this._extPage=0;
+    this._extSel=new Set(); this._extIndex=index;
     this.$("extOverlay").classList.add("show");
+    await this.setExtScope("ja");
+  }
+  async setExtScope(scope){
+    const S=USER_SETTINGS.strings, bits=USER_SETTINGS.ext.chunkBits, hex=v=>v.toString(16).toUpperCase(), index=this._extIndex;
+    this._extScope=scope; this._extPage=0;
+    this.$("extScope").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.scope===scope)));
+    const {counts}=await this.ext.japanese();
+    this.$("extGroup").innerHTML=["noto","plan"].map(src=>Object.keys(index[src]).sort().map(key=>{ const n=counts[src+"-"+key][scope==="ja"?0:1], a=parseInt(key,16)<<bits; return n?`<option value="${src}-${key}">${S.extGroup(src,hex(a),hex(a+(1<<bits)-1),n)}</option>`:""; }).join("")).join("");
     await this._renderExt();
   }
   async _renderExt(){
     const S=USER_SETTINGS.strings, E=USER_SETTINGS.ext, [src,key]=this.$("extGroup").value.split("-"), body=this.$("extBody");
     let chunk; try{ chunk=await this.ext.chunk(src,key); }catch(e){ body.innerHTML=`<p class="hint">${S.extFail("一覧")}</p>`; return; }
     if(this.$("extGroup").value!==src+"-"+key) return;
-    const cps=[...chunk.map.keys()], pages=Math.ceil(cps.length/E.pageSize);
+    const ja=(await this.ext.japanese()).set, cps=[...chunk.map.keys()].filter(cp=>ja.has(cp)===(this._extScope==="ja")), pages=Math.ceil(cps.length/E.pageSize);
     this._extPage=Math.max(0,Math.min(pages-1,this._extPage));
     body.innerHTML=""; const grid=document.createElement("div"); grid.className="parts-grid ext-grid"; body.appendChild(grid);
     for(const cp of cps.slice(this._extPage*E.pageSize,(this._extPage+1)*E.pageSize)){
@@ -3886,10 +4072,11 @@ class App{
       let cp=c.codePointAt(0);
       if(cp<0x3400 && !(cp>=0x2E80&&cp<=0x2FDF)) continue;
       const g=this.font.cmapMap.get(cp);
-      if(g==null){ if(!seen.has(cp)){ seen.add(cp); missing.push(c); } continue; }
+      if(g==null){ if(!seen.has(cp)){ seen.add(cp); if(!ext||!(ext.foreign||[]).includes(cp)) missing.push(c); } continue; }
       cp=this._preferredCpForGid(g,cp);
       if(seen.has(cp)) continue; seen.add(cp); cps.push(cp);
     }
+    if(!cps.length&&ext&&ext.notes.length){ this.banner("targetBanner","warn",ext.notes.join("<br>")); return; }
     if(!cps.length){ this.banner("targetBanner","err", missing.length?`未収録: ${missing.join("")}`:USER_SETTINGS.strings.charMissing(raw)); return; }
     for(const cp of cps){ this.addToWorklist(cp); this._activateAdded(cp); }
     const cp0=cps[0]; const ch0=String.fromCodePoint(cp0); const gid=this.font.cmapMap.get(cp0);
@@ -3914,6 +4101,7 @@ class App{
     this.$("tabCand").textContent=S.candTab(list.length);
     if(!list.length){ empty(S.candNone(this.targetChar)); return 0; }
     if(list.length>1){ const note=document.createElement("p"); note.className="hint"; note.textContent=`候補が ${list.length} 件あります。字形を見て選んでください。`; grid.appendChild(note); }
+    const memo=USER_SETTINGS.oldForms.notes[this.targetChar]; if(memo){ const p=document.createElement("p"); p.className="hint"; p.textContent=memo; grid.appendChild(p); }
     for(const c of list){
       const row=document.createElement("div"); row.className="cand";
       const cv=document.createElement("canvas");
@@ -4057,6 +4245,17 @@ class App{
       box.appendChild(row);
     });
   }
+  composeContours(font,parts){
+    const out=[];
+    for(const {cp,idx,box,dx=0,dy=0} of parts){
+      const gid=font.cmapMap.get(cp); if(gid==null) return null;
+      const src=font._rawContours(gid,0), cs=idx?idx.map(i=>src[i]):src; if(!cs.length||cs.some(c=>!c)) return null;
+      const pts=cs.flat(), xs=pts.map(p=>p.x), ys=pts.map(p=>p.y), x0=Math.min(...xs), y0=Math.min(...ys), w=Math.max(...xs)-x0||1, h=Math.max(...ys)-y0||1, k=font.unitsPerEm/this.composeUpm;
+      const fx=box?x=>box[0]*k+(x-x0)*(box[2]-box[0])*k/w:x=>x+dx*k, fy=box?y=>box[1]*k+(y-y0)*(box[3]-box[1])*k/h:y=>y+dy*k;
+      for(const c of cs) out.push(c.map(p=>({x:Math.round(fx(p.x)),y:Math.round(fy(p.y)),on:p.on})));
+    }
+    return out;
+  }
   copyParts(){
     if(this.targetGid<0 || !this.donorSel.size) return;
     this.historyBegin();
@@ -4101,6 +4300,16 @@ class App{
     this._renderWorklist();
     this.updateFlow();
   }
+  _renderOriginFilter(counts,total){
+    const S=USER_SETTINGS.strings, box=this.$("originFilter"), keys=Object.keys(counts).filter(k=>counts[k]);
+    if(this._originFilter&&!counts[this._originFilter]) this._originFilter="";
+    box.hidden=keys.length<2; box.innerHTML="";
+    for(const k of ["",...keys]){
+      const b=document.createElement("button"); b.textContent=k?`${S.origins[k].name} ${counts[k]}`:`${S.originAll} ${total}`;
+      b.setAttribute("aria-pressed",String((this._originFilter||"")===k)); if(k) b.title=S.origins[k].note;
+      b.onclick=()=>{ this._originFilter=k; this._renderWorklist(); }; box.appendChild(b);
+    }
+  }
   _renderWorklist(){
     const S=USER_SETTINGS.strings;
     const list=this.$("editedList");
@@ -4110,14 +4319,18 @@ class App{
     const editedCount=this.font.editedGlyphs.size;
     const total=this.worklist.length;
     this.$("countPill").textContent=total?S.count(editedCount,total):S.countNone;
-    if(!total){ list.innerHTML=`<div class="empty">${S.listEmpty}</div>`; return; }
+    if(!total){ this._originFilter=""; this.$("originFilter").hidden=true; list.innerHTML=`<div class="empty">${S.listEmpty}</div>`; return; }
     list.innerHTML="";
+    const origins=new Map(this.worklist.map(cp=>[cp,this.originOf(cp)])), counts={included:0,supplement:0,built:0,none:0};
+    for(const o of origins.values()) counts[o.key]++;
+    this._renderOriginFilter(counts,total);
     for(const cp of this.worklist){
+      const o=origins.get(cp); if(this._originFilter&&o.key!==this._originFilter) continue;
       const gid=this.font.cmapMap.get(cp); const ch=String.fromCodePoint(cp);
       const edited=gid!=null && this.font.editedGlyphs.has(gid);
       const uni="U+"+cp.toString(16).toUpperCase().padStart(4,"0");
-      const item=document.createElement("div"); item.className="item"+(edited?"":" todo")+(gid===this.targetGid?" active":"");
-      item.innerHTML=`<div class="ch">${ch}</div><div class="meta">${uni}${gid===this.targetGid?" ・表示中":""}<br><span class="badge ${edited?"done":"todo"}">${edited?((this.recipes.get(gid)||{}).op==="ext"&&!this.recipes.get(gid).manual?S.extBadge:"編集済み"):"未編集"}</span></div><button class="rm" title="リストから削除" aria-label="「${ch}」をリストから削除">✕</button>`;
+      const item=document.createElement("div"); item.dataset.origin=S.origins[o.key].badge; item.className="item"+(edited?"":" todo")+(gid===this.targetGid?" active":"");
+      item.innerHTML=`<div class="ch">${ch}</div><div class="meta">${uni}${gid===this.targetGid?" ・表示中":""}<br><span class="badge ${edited?o.key:"todo"}" title="${S.origins[o.key].note}">${S.origins[o.key].badge}</span>${o.ja?"":`<span class="badge foreign">${S.extBadgeForeign}</span>`}</div><button class="rm" title="リストから削除" aria-label="「${ch}」をリストから削除">✕</button>`;
       item.onclick=()=>this.openTarget(ch);
       item.querySelector(".rm").onclick=(ev)=>{ ev.stopPropagation();
         this.worklist=this.worklist.filter(x=>x!==cp);
@@ -4198,6 +4411,7 @@ class App{
     this._renderBatchList();
     this.$("expWithJson").checked=this.exportOpts?this.exportOpts.withJson:true;
     this.$("expWithTte").checked=this.exportOpts?this.exportOpts.withTte:false;
+    this.$("expWithReport").checked=this.exportOpts?this.exportOpts.withReport!==false:true;
     this.$("expWithChars").checked=this.exportOpts?!!this.exportOpts.withChars:false;
     this._resetMetricDiff();
     this._origMetrics={};
@@ -4335,6 +4549,7 @@ class App{
     box.innerHTML=bad.length
       ? `<b>！ ${S.checkBad(bad.length)}</b><ul>${bad.map(k=>`<li>${S.checks[k]}${where[k]?`<button data-open="${where[k]}">設定を開く</button>`:""}</li>`).join("")}</ul>`
       : `<b>✓ ${S.checkOk}</b><span>${S.checkOkText}</span>`;
+    box.insertAdjacentHTML("beforeend",`<span class="exp-origin">${S.originCount(this._originCounts())}</span>`);
     box.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{ const d=this.$(b.dataset.open); d.open=true; d.scrollIntoView({block:"start"}); });
     for(const id of ["expDetNames","expDetMetrics","expDetCp","expDetStyle","expDetLic"]){
       const st=this.$(id).querySelector(".state"), ng=bad.some(k=>where[k]===id);
@@ -4469,11 +4684,11 @@ class App{
     if(this.$("expRename").checked && !this._validEnName(this.$("expNewFamily").value)){ this._evalExportWarnings(); this.$("expNewFamily").focus(); return; }
     const info=this._gatherExportInfo();
     this.exportInfo=info;
-    const withJson=this.$("expWithJson").checked, withTte=this.$("expWithTte").checked, withChars=this.$("expWithChars").checked;
-    this.exportOpts=Object.assign({},this.exportOpts||{},{withJson,withTte,withChars,pairBold:this.$("expPairBold").checked,sampleText:this.$("smpText").value,batchKeys:[...(this._batchChecked||[])].filter(k=>k.startsWith("p:"))});
+    const withJson=this.$("expWithJson").checked, withTte=this.$("expWithTte").checked, withChars=this.$("expWithChars").checked, withReport=this.$("expWithReport").checked;
+    this.exportOpts=Object.assign({},this.exportOpts||{},{withJson,withTte,withChars,withReport,pairBold:this.$("expPairBold").checked,sampleText:this.$("smpText").value,batchKeys:[...(this._batchChecked||[])].filter(k=>k.startsWith("p:"))});
     const batch=this._batchSelection(), total=batch.length+1;
     this.$("exportOverlay").classList.remove("show");
-    this._exporting=true; this.$("exportBtn").disabled=true;
+    this._exporting=true; this.$("exportBtn").disabled=true; this.savedFiles=[]; this._batchRows=[];
     try{
       this.banner("exportBanner",null);
       await this._exportProgress(0,total,this.fontName);
@@ -4483,7 +4698,10 @@ class App{
       const copyResult=(id)=>this.$("exportBanner").insertAdjacentHTML("beforeend",this.$(id).innerHTML);
       if(withTte){ this.doExportGaiji({stamp}); copyResult("gaijiBanner"); }
       if(withChars){ this.exportEditedChars({stamp}); copyResult("charsBanner"); }
+      const mainFile=(this.savedFiles.find(f=>f.name.endsWith(".ttf"))||{}).name;
       if(batch.length) await this._runBatch(info,batch,mainOk);
+      this.lastReport=mainOk?[...this.reportRows(mainFile),...this._batchRows]:[];
+      if(withReport&&mainOk) this._exportReport(this.lastReport,stamp);
     } finally { this._exporting=false; this.$("exportBtn").disabled=!this.font; this._clearProgress(); }
   }
   async _exportProgress(done,total,name){
@@ -4563,7 +4781,7 @@ class App{
     try{
       this.exportInfo=this._gatherExportInfo();
       this.exportOpts=Object.assign({},this.exportOpts||{},{
-        withJson:this.$("expWithJson").checked, withTte:this.$("expWithTte").checked, withChars:this.$("expWithChars").checked,
+        withJson:this.$("expWithJson").checked, withTte:this.$("expWithTte").checked, withChars:this.$("expWithChars").checked, withReport:this.$("expWithReport").checked,
         pairBold:this.$("expPairBold").checked, sampleText:this.$("smpText").value,
         batchKeys:[...(this._batchChecked||[])].filter(k=>k.startsWith("p:"))
       });
@@ -4685,7 +4903,7 @@ class App{
     const out=f.export();
     if(!this._selfCheck(out,f)) return {err:"自己チェックに失敗したため保存しませんでした"};
     const outName=f.renameTo?TTFFont.psNameFrom(f.renameTo.en,f.renameTo.style)+".ttf":label.replace(/\.[^.]+$/,"")+"-edited-"+this._stamp()+".ttf";
-    return {f,out,outName,done,review,asBold};
+    return {f,out,outName,done,review,asBold,recipes:new Map(results.filter(x=>x.recipe).map(x=>[x.gid,x.recipe]))};
   }
   async _runBatch(info,items,mainOk){
     const ctx=this._batchCtx(info);
@@ -4699,6 +4917,7 @@ class App{
         const r=await this._buildWeightFont(buf,label,info,ctx);
         if(r.err){ failed++; notes.push(`${label}：${r.err}`); continue; }
         this._downloadBlob(new Blob([r.out],{type:"font/ttf"}),r.outName);
+        this._batchRows.push(...this.reportRows(r.outName,r.f,r.recipes,this.worklist.filter(cp=>r.f.cmapMap.has(cp)),this._baseVerified(it.path)));
         await new Promise(res=>setTimeout(res,400));
         (r.review.length?notes:lines).push(`${label} → ${r.outName}（${r.done}字${r.review.length?`、要確認 ${r.review.join("")}`:""}）`);
       }catch(err){ failed++; notes.push(`${label}：読み込めませんでした`); }
@@ -4916,6 +5135,7 @@ class App{
   }
   _downloadBlob(blob,name){
     const url=URL.createObjectURL(blob); const a=document.createElement("a");
+    (this.savedFiles=this.savedFiles||[]).push({name,blob});
     a.href=url; a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
   exportEditedChars(opts={}){
@@ -4979,6 +5199,7 @@ class App{
       else if(r && r.op==="variant-ivs"){ const v=font.variantsFor(cp).find(x=>x.vs===r.vs); if(v){ font.setEdited(targetGid,font._rawContours(v.gid,0)); rec={op:r.op,vs:r.vs}; clean=true; } }
       else if(r && r.op==="donor-replace"){ const dg=r.donorCP!=null?font.cmapMap.get(r.donorCP):null; if(dg!=null){ font.setEdited(targetGid,font._rawContours(dg,0)); rec={op:r.op,donorCP:r.donorCP}; clean=true; } }
       else if(r && r.op==="donor-parts" && partial){ const dg=r.donorCP!=null?font.cmapMap.get(r.donorCP):null; if(dg!=null&&Array.isArray(r.idx)){ const dc=font._rawContours(dg,0); const add=r.idx.filter(i=>i<dc.length).map(i=>dc[i].map(p=>({...p}))); if(add.length){ font.setEdited(targetGid,add); rec={...r,manual:true}; } } }
+      else if(r && r.op==="compose"){ const cs=this.composeContours(font,r.parts); if(cs){ font.setEdited(targetGid,cs); rec=JSON.parse(JSON.stringify(r)); clean=true; } }
       else if(r && r.op==="ext" && font.added.has(targetGid)){ font.setEdited(targetGid,font._rawContours(targetGid,0)); rec={op:r.op}; clean=this._extExact(font,cp); }
       const ok=clean && !(r&&r.manual);
       // 手作業が入った字を自動再現のみで済ませる場合（一括書き出し）は、中途半端な字形を残さない
@@ -5005,12 +5226,175 @@ class App{
   }
 }
 
+// ===== API FOR AI AND SCRIPTS =====
+class KyujitaiApi{
+  constructor(app){
+    this._app=app;
+    for(const name of ["fonts","openFont","inspect","convert","add","compose","contours","image","list","remove","undo","check","exportFont","save","load","run"]){
+      const fn=this[name].bind(this);
+      this[name]=async(...args)=>{ try{ return {ok:true,...await fn(...args)}; }catch(e){ return {ok:false,error:e.message||String(e)}; } };
+    }
+  }
+  async help(){ return USER_SETTINGS.api.help; }
+  async fonts(){ return {fonts:(this._app._presetPaths||[]).map(p=>FONT_CATALOG.describe(p)).filter(d=>d.license!=="windows").map(d=>({name:this._fontName(d),path:d.path}))}; }
+  async openFont(name){
+    const E=USER_SETTINGS.api.errors, app=this._app, key=v=>String(v).toLowerCase().replace(/[^a-z0-9]/g,"");
+    const hit=(await this.fonts()).fonts.find(f=>f.path===name||key(f.name)===key(name)||key(f.path.split("/").pop().replace(/\.[^.]+$/,""))===key(name));
+    if(!hit) throw new Error(E.font(name));
+    app.targetChar=""; app.targetGid=-1;
+    await app.loadPreset(hit.path);
+    if(!app.font||app.fontPath!==hit.path) throw new Error(E.fontLoad(name));
+    return {font:hit.name,path:hit.path,glyphs:app.font.numGlyphs};
+  }
+  async inspect(text){
+    const app=this._font(), out=[];
+    for(const cp of this._kanji(text)){
+      const ch=String.fromCodePoint(cp), inFont=app.font.cmapMap.has(cp)&&!app.font.added.has(app.font.cmapMap.get(cp)), hit=inFont||!ExtGlyphs.supports(app.font)?null:await app.ext.find(cp);
+      const candidates=app.font.cmapMap.has(cp)?app._candidateList(cp).map(c=>this._candidate(c)):[], first=app.font.cmapMap.has(cp)?app._firstCandidate(cp):null;
+      const hints=candidates.length||!inFont?[]:app._partHints(ch);
+      const status=!inFont?(hit?(hit.ja?"notInFont":"notJapanese"):"unavailable"):first&&first.ambiguous?(candidates.every(c=>c.basis==="variant")?"variantOnly":"needsChoice"):first?(first.basis==="variant"?"variantOnly":"ready"):hints.length?"needsBuild":"noOldForm";
+      out.push({char:ch,code:this._code(cp),status,inBaseFont:inFont,japanese:inFont||!!(hit&&hit.ja),candidates,hints,note:USER_SETTINGS.oldForms.notes[ch]||""});
+    }
+    return {chars:out};
+  }
+  async convert(text,choices={}){
+    const app=this._font(), E=USER_SETTINGS.api.errors, info=(await this.inspect(text)).chars, r={converted:[],needsChoice:[],needsBuild:[],variantOnly:[],noOldForm:[],notInFont:[],notJapanese:[],unavailable:[]}, items=[];
+    for(const c of info){
+      const cp=c.char.codePointAt(0), want=choices[c.char];
+      if(want!=null&&app.font.cmapMap.has(cp)){
+        if(want===c.char){ r.noOldForm.push(c); continue; }
+        const vs=String(want).match(/^VS\d+$/i), wcp=vs?null:this._cp(want);
+        let cand=app._candidateList(cp).find(x=>vs?x.recipe.op==="variant-ivs"&&app._vsLabel(x.recipe.vs)===want.toUpperCase():x.recipe.oldCP===wcp);
+        if(!cand&&wcp!=null){ await app._ensureExt(app.font,[wcp],false); const gid=app.font.cmapMap.get(wcp); if(gid!=null) cand={gid,ch:String.fromCodePoint(wcp),recipe:{op:"donor-replace",donorCP:wcp}}; }
+        if(!cand) throw new Error(E.choice(c.char,want));
+        items.push({cp,cand});
+      }else if(c.status==="ready") items.push({cp,cand:app._firstCandidate(cp)});
+      else r[c.status].push(c);
+    }
+    for(const {cp} of items) app.addToWorklist(cp);
+    app._replaceMany(items,"apiConvert");
+    r.converted=items.map(x=>this._row(x.cp));
+    if(items.length&&app.targetGid<0) app.openTarget(String.fromCodePoint(items[0].cp));
+    return r;
+  }
+  async add(text,{allowForeign=false}={}){
+    const app=this._font(), E=USER_SETTINGS.api.errors, cps=this._kanji(text);
+    if(!ExtGlyphs.supports(app.font)) throw new Error(E.extFont);
+    const got=await app._ensureExt(app.font,cps,allowForeign), added=cps.filter(cp=>app.font.added.has(app.font.cmapMap.get(cp)));
+    for(const cp of added){ app.addToWorklist(cp); app._activateAdded(cp); }
+    app.refreshEdited();
+    const str=a=>a.map(cp=>String.fromCodePoint(cp));
+    return {added:added.map(cp=>this._row(cp)),alreadyInFont:str(cps.filter(cp=>app.font.cmapMap.has(cp)&&!added.includes(cp))),notJapanese:str(got.foreign),failed:str(got.fail)};
+  }
+  async contours(char){
+    const app=this._font(), cp=await this._ensure(char), gid=app.font.cmapMap.get(cp), k=app.composeUpm/app.font.unitsPerEm;
+    return {char:String.fromCodePoint(cp),em:app.composeUpm,contours:app.font._rawContours(gid,0).map((c,index)=>{ const xs=c.map(p=>p.x*k), ys=c.map(p=>p.y*k); return {index,points:c.length,box:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)].map(Math.round)}; })};
+  }
+  async compose(char,parts){
+    const app=this._font(), E=USER_SETTINGS.api.errors, cp=await this._ensure(char), gid=app.font.cmapMap.get(cp), list=[];
+    if(!Array.isArray(parts)||!parts.length) throw new Error(E.parts);
+    for(const p of parts) list.push({cp:await this._ensure(p.from),...(p.contours?{idx:p.contours}:{}),...(p.box?{box:p.box}:{dx:p.dx||0,dy:p.dy||0})});
+    const cs=app.composeContours(app.font,list); if(!cs) throw new Error(E.contour);
+    const before=app.snapshotGlyph(gid);
+    app.font.setEdited(gid,cs); app.setRecipe(gid,{op:"compose",parts:list}); app.addToWorklist(cp);
+    app.history.record(gid,before,app.snapshotGlyph(gid),"compose");
+    app.openTarget(String.fromCodePoint(cp)); app._reloadTargetFromFont(gid);
+    return {result:this._row(cp)};
+  }
+  async image(chars,{size=160}={}){
+    const app=this._font(), cps=this._kanji(chars), cv=document.createElement("canvas"), ctx=cv.getContext("2d"), upm=app.font.unitsPerEm, s=size/upm, base=size*USER_SETTINGS.sfnt.originRatio;
+    for(const cp of cps) await this._ensure(String.fromCodePoint(cp));
+    cv.width=size*cps.length; cv.height=size*2; ctx.fillStyle="#fff"; ctx.fillRect(0,0,cv.width,cv.height); ctx.fillStyle="#000";
+    cps.forEach((cp,i)=>{ const gid=app.font.cmapMap.get(cp);
+      [app.font._rawContours(gid,0),app.font.glyphContours(gid)].forEach((cs,row)=>{ ctx.beginPath(); for(const c of cs){ GlyphRender.contourPath(ctx,c.map(p=>({x:i*size+p.x*s,y:row*size+base-p.y*s,on:p.on}))); ctx.closePath(); } ctx.fill("nonzero"); }); });
+    return {chars:cps.map(cp=>String.fromCodePoint(cp)),rows:USER_SETTINGS.api.imageRows,png:cv.toDataURL("image/png")};
+  }
+  async list(){ const app=this._font(), n=app._originCounts(); return {font:app.fontName,baseVerified:app._baseVerified(app.fontPath),counts:{included:n.included,supplement:n.supplement,built:n.built,unedited:n.none},chars:app.worklist.map(cp=>this._row(cp))}; }
+  async remove(chars){
+    const app=this._font(), cps=new Set(this._kanji(chars)), batch=[];
+    for(const cp of cps){ const gid=app.font.cmapMap.get(cp); if(gid==null) continue; const before=app.snapshotGlyph(gid); app.font.clearEdited(gid); app.recipes.delete(gid); batch.push({gid,before,after:app.snapshotGlyph(gid)}); }
+    app.worklist=app.worklist.filter(cp=>!cps.has(cp)); app.history.recordBatch(batch,"apiRemove");
+    if(app.targetGid>=0) app._reloadTargetFromFont(app.targetGid);
+    app.refreshEdited(); return this.list();
+  }
+  async undo(){ this._font().history.doUndo(); return this.list(); }
+  async check(options={}){ this._prepare(options); const r=this._checkResult(); this._app.$("exportOverlay").classList.remove("show"); return r; }
+  async exportFont(options={}){
+    const app=this._app, E=USER_SETTINGS.api.errors;
+    this._prepare(options);
+    const check=this._checkResult();
+    if(!check.passed){ app.$("exportOverlay").classList.remove("show"); throw new Error(E.check(check.problems)); }
+    await app.runExport();
+    let files=app.savedFiles.slice(); const report=app.lastReport||[], messages=app.$("exportBanner").innerText;
+    if(!files.some(f=>f.name.endsWith(".ttf"))) throw new Error(E.exportFail(messages));
+    if(options.sample){ app.openExportModal(); app.$("smpText").value=options.sample; await app.exportSample("all"); app.$("exportOverlay").classList.remove("show"); files=app.savedFiles.slice(); }
+    const out=[]; for(const f of files) out.push({name:f.name,size:f.blob.size,...(options.data?{base64:await this._base64(f.blob)}:{})});
+    return {files:out,counts:(await this.list()).counts,report,needsReview:report.filter(r=>r.checks.length),messages};
+  }
+  async save(){ return {project:this._font()._projectData()}; }
+  async load(project){ const app=this._font(); await app._ensureExt(app.font,app._projectCps(project)); const restored=app._applyProjectData(project); return {restored,...await this.list()}; }
+  async run(job){
+    const E=USER_SETTINGS.api.errors, steps={};
+    const need=async(name,p)=>{ const r=await p; if(!r.ok) throw new Error(`${name}: ${r.error}`); steps[name]=r; return r; };
+    if(job.font) await need("openFont",this.openFont(job.font));
+    if(job.add) await need("add",this.add(job.add,{allowForeign:!!job.allowForeign}));
+    for(const [ch,parts] of Object.entries(job.compose||{})) await need("compose "+ch,this.compose(ch,parts));
+    if(job.chars){
+      const built=new Set(Object.keys(job.compose||{})), skip=new Set([...(job.ignore||"")]);
+      const c=await need("convert",this.convert([...job.chars].filter(ch=>!built.has(ch)).join(""),job.choices||{}));
+      const stop=[...c.needsChoice,...c.needsBuild,...c.notInFont,...c.notJapanese,...c.unavailable].filter(x=>!skip.has(x.char));
+      if(stop.length) return {exported:false,reason:E.stop,waiting:stop,steps};
+    }
+    if(!job.export) return {exported:false,steps};
+    const e=await need("exportFont",this.exportFont(job.export));
+    return {exported:true,files:e.files,counts:e.counts,report:e.report,needsReview:e.needsReview,variantOnly:steps.convert?steps.convert.variantOnly:[],noOldForm:steps.convert?steps.convert.noOldForm.map(x=>x.char).join(""):""};
+  }
+
+  // HELPERS
+  _fontName(d){ return `${d.group.replace(/（.*?）$/,"")} ${d.label}`; }
+  _font(){ if(!this._app.font) throw new Error(USER_SETTINGS.api.errors.noFont); return this._app; }
+  _code(cp){ return "U+"+cp.toString(16).toUpperCase().padStart(4,"0"); }
+  _cp(v){ const m=String(v).match(/^U\+([0-9A-F]{4,6})$/i); return m?parseInt(m[1],16):String(v).codePointAt(0); }
+  _kanji(text){ return [...new Set([...String(text||"").replace(/U\+([0-9A-F]{4,5})/gi,(m,h)=>String.fromCodePoint(parseInt(h,16)))].map(c=>c.codePointAt(0)))].filter(cp=>ExtGlyphs.isKanji(cp)); }
+  _candidate(c){ return {char:c.ch,choice:c.recipe.op==="variant-ivs"?this._app._vsLabel(c.recipe.vs):c.ch,basis:c.basis,label:c.tag}; }
+  _row(cp){ const {file,...row}=this._app.reportRows("",undefined,undefined,[cp])[0]; return row; }
+  async _ensure(char){
+    const app=this._font(), cp=this._cp(char);
+    if(!app.font.cmapMap.has(cp)) await app._ensureExt(app.font,[cp]);
+    if(!app.font.cmapMap.has(cp)) throw new Error(USER_SETTINGS.api.errors.missing(String.fromCodePoint(cp)));
+    return cp;
+  }
+  _prepare({name,nameJa,weights=[],pairBold=true,json=true,report=true,tte=false,chars=false}={}){
+    const app=this._font(), $=id=>app.$(id), E=USER_SETTINGS.api.errors;
+    if(!app.font.editedGlyphs.size) throw new Error(USER_SETTINGS.strings.exportNoEdit);
+    app._batchChecked=new Set(); app.openExportModal();
+    $("expRename").checked=true; $("expRename").dispatchEvent(new Event("change"));
+    if(name!=null) $("expNewFamily").value=name;
+    if(nameJa!=null) $("expNewFamilyJa").value=nameJa;
+    $("expNewFamily").dispatchEvent(new Event("input"));
+    const cands=app._batchCandidates(), names=weights==="all"?cands.map(c=>c.label):weights;
+    for(const w of names){
+      const c=cands.find(x=>x.label.toLowerCase()===String(w).toLowerCase()); if(!c){ $("exportOverlay").classList.remove("show"); throw new Error(E.weight(w,cands.map(x=>x.label))); }
+      app._batchChecked.add(c.key);
+    }
+    app._renderBatchList();
+    $("expPairBold").checked=pairBold; $("expWithJson").checked=json; $("expWithReport").checked=report; $("expWithTte").checked=tte; $("expWithChars").checked=chars;
+    app._evalExportWarnings();
+  }
+  _checkResult(){
+    const app=this._app, box=app.$("expSummary"), valid=app._validEnName(app.$("expNewFamily").value);
+    return {passed:box.classList.contains("ok")&&valid&&!app._licBlocked,problems:[...box.querySelectorAll("li")].map(li=>li.firstChild.textContent),name:app.$("expNewFamily").value,weights:app._batchSelection().map(c=>c.label)};
+  }
+  async _base64(blob){ return new Promise(res=>{ const r=new FileReader(); r.onload=()=>res(r.result.split(",")[1]); r.readAsDataURL(blob); }); }
+}
+
 /* =========================================================================
    INIT
 ========================================================================= */
 document.addEventListener("DOMContentLoaded",()=>{
   const app=new App();
   window.__kyuji=app;
+  window.kyujitai=new KyujitaiApi(app);
   setTimeout(()=>app.editor.resize(),50);
   app._initAutosave();
   initTipChip();
