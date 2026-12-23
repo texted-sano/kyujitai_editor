@@ -113,6 +113,7 @@ html,body{overflow:hidden}
 .notice-x:hover{background:var(--control-hover)}
 .progress{display:flex;align-items:center;gap:12px;font-size:13px}
 .progress progress{flex:1;max-width:420px;height:10px;accent-color:var(--edit)}
+.progress .btn{width:auto;flex:none;min-height:32px;padding:0 14px;font-size:12px}
 .progress b{min-width:44px;font-variant-numeric:tabular-nums}
 
 /* ===== STAGE ===== */
@@ -376,6 +377,7 @@ dialog.modal::backdrop{background:var(--backdrop)}
 .change-foot{display:flex;flex-wrap:wrap;gap:8px}
 .change-foot .btn{width:auto;flex:1 1 auto;min-height:40px;font-size:14px}
 .modal{background:var(--panel);border:none;border-radius:var(--radius-l);box-shadow:0 0 0 1px var(--line-strong);max-width:520px;width:100%;padding:22px}
+.modal:focus{outline:none}
 .modal h2{margin:0 0 8px;font-size:17px;font-weight:600}
 .modal p{color:var(--ink-dim);font-size:13px;margin:8px 0}
 .modal .code{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-xs);padding:10px;color:var(--ink-dim);white-space:pre-wrap;margin:12px 0}
@@ -760,11 +762,11 @@ a.link:hover{text-decoration:underline}
 
 <!-- ===== HELP MODAL ===== -->
 <div class="overlay" id="helpOverlay">
-  <div class="modal help-modal">
+  <div class="modal help-modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle" tabindex="-1">
     <div class="help-head">
-      <h2>使い方</h2>
+      <h2 id="helpTitle">使い方</h2>
       <div class="hspacer"></div>
-      <button class="help-x" id="helpClose" title="閉じる（モーダル外クリックでも閉じます）">✕</button>
+      <button class="help-x" id="helpClose" title="閉じる（Esc、または枠の外をクリック）">✕</button>
     </div>
     <div class="help-tabs">
       <button class="help-tab on" data-tab="use">基本の流れ</button>
@@ -865,7 +867,7 @@ a.link:hover{text-decoration:underline}
           <p><b>編集の途中でフォントを変える</b>：確認が出ます。「引き継いで変える」は、旧字体化を新しいフォントの字形で作り直します。手作業で直した字は引き継げないので、変更前の作業を作業ファイルに保存してから変えます。「保存して新しく始める」は、作業ファイルに保存してから一覧を空にします。</p>
           <p><b>別フォントへ流用</b>：別の明朝／ゴシックを開いた状態で実行すると、旧字体化を新フォント側の字形で自動的に作り直します（外見をコピーするのではなく、操作＝レシピを再生）。手作業で点を動かした字は「要確認」として案内します。</p>
           <p><b>自動保存</b>（画面上部のスイッチ）：オンの間は作業をこのブラウザ内に自動保存し、次に開いたときに自動で復元します（フォントや作業はPCの外へは送信されません）。オフにすると保存データを削除し、ブラウザを閉じると作業は破棄されます。オフで編集中に閉じようとすると確認が出ます。</p>
-          <p><b>ほかの太さもまとめて書き出す</b>（書き出し画面。見出しを押すと開きます）：同じ書体のほかの太さにチェックを入れると、同じ旧字体化をその太さの字形で再現して一緒に書き出します。「Bold は同じフォント名の太字として組にする」がONなら、Regular と Bold が1つのフォント名にまとまり、Word / PowerPoint の B ボタンで切り替わります。手作業で点を動かした字は太さごとに作業が必要です（「要確認」に表示）。</p>
+          <p><b>ほかの太さもまとめて書き出す</b>（書き出し画面。見出しを押すと開きます）：同じ書体のほかの太さにチェックを入れると、同じ旧字体化をその太さの字形で再現して一緒に書き出します。書き出しの途中でやめるときは、画面上部の「中止」を押します（保存済みのファイルは残ります）。「Bold は同じフォント名の太字として組にする」がONなら、Regular と Bold が1つのフォント名にまとまり、Word / PowerPoint の B ボタンで切り替わります。手作業で点を動かした字は太さごとに作業が必要です（「要確認」に表示）。</p>
           <p><b>プレビュー</b>：見出しをドラッグすると切り離して移動でき、右下の角でサイズ変更（「元の位置へ」か見出しのダブルクリックで戻る）。「縦」で縦書き表示、「＋TTF」で書き出したTTFを読み込んで比較できます。</p>
         </div>
 
@@ -998,8 +1000,8 @@ a.link:hover{text-decoration:underline}
 
 <!-- ===== PARTS PALETTE MODAL ===== -->
 <div class="overlay" id="partsOverlay">
-  <div class="modal" style="max-width:680px">
-    <h2>部品一覧</h2>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="partsTitle" tabindex="-1" style="max-width:680px">
+    <h2 id="partsTitle">部品一覧</h2>
     <p id="partsStyle" class="hint" style="margin:2px 0 6px"></p>
     <p class="hint" id="partsNote" style="margin:0 0 10px"></p>
     <div id="partsBody" style="max-height:60vh;overflow:auto"></div>
@@ -1024,9 +1026,9 @@ a.link:hover{text-decoration:underline}
 
 <!-- ===== CANDIDATE PICKER MODAL ===== -->
 <div class="overlay" id="pickOverlay">
-  <div class="modal exp-modal">
+  <div class="modal exp-modal" role="dialog" aria-modal="true" aria-labelledby="pickTitle" tabindex="-1">
     <div class="exp-head">
-      <h2>候補が複数ある字を選ぶ</h2>
+      <h2 id="pickTitle">候補が複数ある字を選ぶ</h2>
       <p class="hint" style="margin:2px 0 0">使う字をそれぞれ1つ選びます。選ばなかった字は未編集のまま残ります。　<b id="pickCount"></b></p>
     </div>
     <div class="exp-body" id="pickBody"></div>
@@ -1039,9 +1041,9 @@ a.link:hover{text-decoration:underline}
 
 <!-- ===== MISSING KANJI MODAL ===== -->
 <div class="overlay" id="extOverlay">
-  <div class="modal exp-modal">
+  <div class="modal exp-modal" role="dialog" aria-modal="true" aria-labelledby="extTitle" tabindex="-1">
     <div class="exp-head">
-      <h2>フォントにない漢字</h2>
+      <h2 id="extTitle">フォントにない漢字</h2>
       <p class="hint" style="margin:2px 0 0">追加したい字を選びます。「日本の漢字」は、日本の文字規格や戸籍などで使われる字です。</p>
       <div class="ext-nav">
         <div class="seg" id="extScope" role="group" aria-label="漢字の種類">
@@ -1064,9 +1066,9 @@ a.link:hover{text-decoration:underline}
 
 <!-- ===== EXPORT PRE-CHECK MODAL ===== -->
 <div class="overlay" id="exportOverlay">
-  <div class="modal exp-modal">
+  <div class="modal exp-modal" role="dialog" aria-modal="true" aria-labelledby="exportTitle" tabindex="-1">
     <div class="exp-head">
-      <h2>書き出し</h2>
+      <h2 id="exportTitle">書き出し</h2>
       <p class="hint" style="margin:2px 0 0">結果が「問題なし」なら、そのまま書き出せます。旧字体にしていない字が残っているときも、ここに出ます。</p>
     </div>
     <div class="exp-body">
@@ -1413,6 +1415,8 @@ const USER_SETTINGS = {
     loading:(n)=>`読み込み中：${n}…`,
     exporting:(n)=>`書き出し中：${n}`,
     batchDone:(a,b)=>`書き出しが終わりました（フォント ${a} / ${b} 個）`,
+    batchStop:"中止", batchStopping:"中止しています…",
+    batchStopped:(a,b,rest)=>`書き出しを中止しました（フォント ${a} / ${b} 個を保存済み）。書き出していない太さ：${rest.join("、")}`,
     batchCheck:" 確認が必要なものがあります",
     candUse:"この字に置換", candUsing:"✓ 使用中",
     todoHead:(n)=>`旧字体にできる字が ${n}字、未編集のままです`, todoText:(a)=>`「${a.slice(0,20).join("")}」${a.length>20?"など":""}は、元の字形のまま書き出されます。`, todoNone:(a)=>`旧字体の登録がない「${a.slice(0,20).join("")}」${a.length>20?"など":""}は、元の字形のまま書き出します。`, todoOpen:(c)=>`「${c}」を直す`, todoSettings:"設定に問題はありません。このまま書き出すこともできます。",
@@ -3314,7 +3318,7 @@ class App{
     this.$("partsBtn").onclick=()=>this.openParts();
     this.$("partsClose").onclick=()=>this.$("partsOverlay").classList.remove("show");
     this.$("helpOverlay").querySelectorAll(".help-tab").forEach(b=>{ b.onclick=()=>this.switchHelpTab(b.dataset.tab); });
-    for(const id of ["helpOverlay","partsOverlay","exportOverlay","pickOverlay","extOverlay"]){ const ov=this.$(id); ov.addEventListener("click",e=>{ if(e.target===ov) ov.classList.remove("show"); }); }
+    this._bindOverlays();
     this.$("btnGuide").onclick=()=>this.toggleGuide();
     this.$("btnUndo").onclick=()=>this.history.doUndo();
     this.$("btnRedo").onclick=()=>this.history.doRedo();
@@ -3362,6 +3366,31 @@ class App{
     window.addEventListener("keyup",e=>this.onKey(e,false));
     // 別ウィンドウに切り替えたときに Space / Ctrl / Alt が押されたままにならないよう解除
     window.addEventListener("blur",()=>{ this.spaceDown=this.ctrlDown=this.altDown=false; this.editor.updateCursor(); });
+  }
+  // MODAL WINDOWS
+  _bindOverlays(){
+    const close={helpOverlay:"helpClose",partsOverlay:"partsClose",exportOverlay:"expCancel",pickOverlay:"pickCancel",extOverlay:"extCancel"};
+    this._openOverlays=[];
+    for(const id of Object.keys(close)){
+      const ov=this.$(id);
+      ov.addEventListener("click",e=>{ if(e.target===ov) this.$(close[id]).click(); });
+      new MutationObserver(()=>this._syncOverlay(ov)).observe(ov,{attributes:true,attributeFilter:["class"]});
+    }
+    this._closeTopOverlay=()=>{ const top=this._openOverlays.at(-1); if(top) this.$(close[top.ov.id]).click(); };
+  }
+  _syncOverlay(ov){
+    const shown=ov.classList.contains("show"), i=this._openOverlays.findIndex(x=>x.ov===ov), app=document.querySelector(".app");
+    if(shown===(i>=0)) return;
+    if(shown){
+      this._openOverlays.push({ov,back:document.activeElement});
+      app.inert=true;
+      if(!ov.contains(document.activeElement)) ov.querySelector(".modal").focus({preventScroll:true});
+      return;
+    }
+    const [{back}]=this._openOverlays.splice(i,1);
+    app.inert=this._openOverlays.length>0;
+    const now=document.activeElement;
+    if((!now||now===document.body||ov.contains(now))&&back&&back.isConnected) back.focus({preventScroll:true});
   }
   _dnd(){
     const dz=this.$("dropzone");
@@ -3494,6 +3523,7 @@ class App{
     return inside;
   }
   onKey(e,down){
+    if(this._openOverlays.length){ if(down&&e.key==="Escape"&&!e.isComposing){ e.preventDefault(); this._closeTopOverlay(); } return; }
     if(e.key==="Control"||e.key==="Meta") this.ctrlDown=down;
     if(e.key==="Alt"){ this.altDown=down; if(this.spaceDown) e.preventDefault(); }
     if(["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName) || e.target.isContentEditable){ this.editor.updateCursor(); return; }
@@ -4876,7 +4906,7 @@ class App{
     this.exportOpts=Object.assign({},this.exportOpts||{},{withJson,withTte,withChars,withReport,withLicense,pairBold:this.$("expPairBold").checked,sampleText:this.$("smpText").value,batchKeys:[...(this._batchChecked||[])].filter(k=>k.startsWith("p:"))});
     const batch=this._batchSelection(), total=batch.length+1;
     this.$("exportOverlay").classList.remove("show");
-    this._exporting=true; this.$("exportBtn").disabled=true; this.savedFiles=[]; this._batchRows=[];
+    this._exporting=true; this._stopExport=false; this.$("exportBtn").disabled=true; this.savedFiles=[]; this._batchRows=[];
     try{
       this.banner("exportBanner",null);
       await this._exportProgress(0,total,this.fontName);
@@ -4894,8 +4924,16 @@ class App{
     } finally { this._exporting=false; this.$("exportBtn").disabled=!this.font; this._clearProgress(); }
   }
   async _exportProgress(done,total,name){
-    this._clearProgress();
-    this.$("exportBanner").insertAdjacentHTML("afterbegin",`<div class="progress" id="exportProgress"><b>${done} / ${total}</b><progress max="${total}" value="${done}"></progress><span>${USER_SETTINGS.strings.exporting(name).replace(/[&<>]/g,"")}</span></div>`);
+    const S=USER_SETTINGS.strings;
+    let box=this.$("exportProgress");
+    if(!box){
+      this.$("exportBanner").insertAdjacentHTML("afterbegin",`<div class="progress" id="exportProgress"><b></b><progress></progress><span></span>${total>1?`<button class="btn ghost" id="exportStop">${S.batchStop}</button>`:""}</div>`);
+      box=this.$("exportProgress");
+      const stop=this.$("exportStop"); if(stop) stop.onclick=()=>{ this._stopExport=true; stop.disabled=true; stop.textContent=S.batchStopping; };
+    }
+    box.querySelector("b").textContent=`${done} / ${total}`;
+    const bar=box.querySelector("progress"); bar.max=total; bar.value=done;
+    box.querySelector("span").textContent=S.exporting(name);
     await this._paint();
   }
   _clearProgress(){ const p=this.$("exportProgress"); if(p) p.remove(); }
@@ -5097,10 +5135,11 @@ class App{
   async _runBatch(info,items,mainOk){
     const ctx=this._batchCtx(info);
     const lines=[];
-    let n=0, failed=0; const notes=[];
+    let n=0, failed=0, rest=[]; const notes=[];
     for(const it of items){
       const label=it.label;
       await this._exportProgress(++n,items.length+1,label);
+      if(this._stopExport){ rest=items.slice(n-1).map(x=>x.label); break; }
       try{
         const buf=it.file?await it.file.arrayBuffer():await this._fetchFontPath(it.path);
         const r=await this._buildWeightFont(buf,label,info,ctx);
@@ -5111,9 +5150,9 @@ class App{
         (r.review.length?notes:lines).push(`${label} → ${r.outName}（${r.done}字${r.review.length?`、要確認 ${r.review.join("")}`:""}）`);
       }catch(err){ failed++; notes.push(`${label}：読み込めませんでした`); }
     }
-    const S=USER_SETTINGS.strings, bad=notes.length>0;
+    const S=USER_SETTINGS.strings, bad=notes.length>0, saved=n-(rest.length?1:0)+(mainOk?1:0)-failed;
     this._clearProgress();
-    this.$("exportBanner").insertAdjacentHTML("afterbegin",`<details class="banner ${bad?"warn":"ok"}" ${bad?"open":""}><summary><b>${S.batchDone(items.length+(mainOk?1:0)-failed,items.length+1)}</b>${bad?S.batchCheck:""}</summary>${(bad?notes:[]).concat(lines).map(l=>l.replace(/[&<>]/g,"")).join("<br>")}</details>`);
+    this.$("exportBanner").insertAdjacentHTML("afterbegin",`<details class="banner ${bad||rest.length?"warn":"ok"}" ${bad?"open":""}><summary><b>${rest.length?S.batchStopped(saved,items.length+1,rest).replace(/[&<>]/g,""):S.batchDone(saved,items.length+1)}</b>${bad?S.batchCheck:""}</summary>${(bad?notes:[]).concat(lines).map(l=>l.replace(/[&<>]/g,"")).join("<br>")}</details>`);
     this.$("exportBanner").scrollTop=0;
   }
   doExport(opts={}){
