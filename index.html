@@ -366,6 +366,13 @@ input::placeholder{color:var(--ink-faint);opacity:1}
   position:fixed;inset:0;background:var(--backdrop);display:none;place-items:center;z-index:40;padding:20px
 }
 .overlay.show{display:grid}
+dialog.modal{margin:auto;color:var(--ink)}
+dialog.modal::backdrop{background:var(--backdrop)}
+.change-list{margin:12px 0 18px;padding:0;list-style:none;font-size:13px;line-height:1.7}
+.change-list li+li{margin-top:10px}
+.change-list b{display:block}
+.change-foot{display:flex;flex-wrap:wrap;gap:8px}
+.change-foot .btn{width:auto;flex:1 1 auto;min-height:40px;font-size:14px}
 .modal{background:var(--panel);border:none;border-radius:var(--radius-l);box-shadow:0 0 0 1px var(--line-strong);max-width:520px;width:100%;padding:22px}
 .modal h2{margin:0 0 8px;font-size:17px;font-weight:600}
 .modal p{color:var(--ink-dim);font-size:13px;margin:8px 0}
@@ -852,6 +859,7 @@ a.link:hover{text-decoration:underline}
         <div class="help-sec">
           <h3>作業ファイル・別フォントへ流用</h3>
           <p><b>作業を保存</b>（右下の「作業ファイル」の「保存」）で作業JSONを書き出せます。「開く」、または画面のどこにでもドラッグ＆ドロップで読み込めます。</p>
+          <p><b>編集の途中でフォントを変える</b>：確認が出ます。「引き継いで変える」は、旧字体化を新しいフォントの字形で作り直します。手作業で直した字は引き継げないので、変更前の作業を作業ファイルに保存してから変えます。「保存して新しく始める」は、作業ファイルに保存してから一覧を空にします。</p>
           <p><b>別フォントへ流用</b>：別の明朝／ゴシックを開いた状態で実行すると、旧字体化を新フォント側の字形で自動的に作り直します（外見をコピーするのではなく、操作＝レシピを再生）。手作業で点を動かした字は「要確認」として案内します。</p>
           <p><b>自動保存</b>（画面上部のスイッチ）：オンの間は作業をこのブラウザ内に自動保存し、次に開いたときに自動で復元します（フォントや作業はPCの外へは送信されません）。オフにすると保存データを削除し、ブラウザを閉じると作業は破棄されます。オフで編集中に閉じようとすると確認が出ます。</p>
           <p><b>ほかの太さもまとめて書き出す</b>（書き出し画面。見出しを押すと開きます）：同じ書体のほかの太さにチェックを入れると、同じ旧字体化をその太さの字形で再現して一緒に書き出します。「Bold は同じフォント名の太字として組にする」がONなら、Regular と Bold が1つのフォント名にまとまり、Word / PowerPoint の B ボタンで切り替わります。手作業で点を動かした字は太さごとに作業が必要です（「要確認」に表示）。</p>
@@ -995,6 +1003,21 @@ a.link:hover{text-decoration:underline}
     <button class="btn" id="partsClose" style="margin-top:14px">閉じる</button>
   </div>
 </div>
+
+<!-- ===== FONT CHANGE DIALOG ===== -->
+<dialog class="modal" id="changeDialog" aria-labelledby="changeTitle">
+  <h2 id="changeTitle"></h2>
+  <p id="changeNow"></p>
+  <ul class="change-list">
+    <li><b>引き継いで変える</b><span id="changeKeep"></span></li>
+    <li><b>保存して新しく始める</b><span id="changeFresh"></span></li>
+  </ul>
+  <div class="change-foot">
+    <button class="btn ghost" id="changeCancel">やめる</button>
+    <button class="btn ghost" id="changeNew">保存して新しく始める</button>
+    <button class="btn accent" id="changeCarry" autofocus>引き継いで変える</button>
+  </div>
+</dialog>
 
 <!-- ===== CANDIDATE PICKER MODAL ===== -->
 <div class="overlay" id="pickOverlay">
@@ -1400,6 +1423,23 @@ const USER_SETTINGS = {
     },
     sampleStep:(i,n,k)=>`作成中… ${i} / ${n}（${k}）`,
     variableWarn:"可変フォント（VF）です。編集は既定インスタンスに適用されますが、可変軸の情報とは同期しません。可能なら静的インスタンス化した.ttfをベースにしてください。",
+    change:{
+      chars:(a)=>`「${a.slice(0,10).join("")}」${a.length>10?"など":""}`,
+      title:(n)=>`フォントを ${n} に変えますか？`,
+      now:(n)=>`いま ${n}字を編集しています。`,
+      keep:(n)=>`${n}字を、新しいフォントの字形で旧字体に作り直します。`,
+      keepNone:"漢字の一覧だけを引き継ぎます。",
+      lost:(c)=>`${c}は手作業で直した字などのため引き継げず、未編集に戻ります。`,
+      absent:(c)=>`${c}は新しいフォントにないため、一覧から外れます。`,
+      backup:"いまの作業は、作業ファイル（.json）に保存してから変えます。",
+      fresh:"いまの作業を作業ファイル（.json）に保存し、漢字の一覧を空にします。",
+      carried:(n)=>`${n}字を新しいフォントに引き継ぎました。`,
+      listed:(n)=>`漢字の一覧（${n}字）を引き継ぎました。`,
+      redo:(c)=>`${c}は未編集に戻りました。`,
+      missing:(c)=>`${c}は新しいフォントにないため、一覧から外しました。`,
+      saved:(f,old)=>`変更前の作業は ${f} に保存しました。続きを編集するときは、${old} を開いてから「作業ファイル」の「開く」で選んでください。`,
+      kept:"いまのフォントと編集は、そのまま残しています。"
+    },
     reuseDone:(a,b)=>`流用完了：${a} 字を自動作成${b?`、${b} 字は要手動確認`:""}。`,
     reuseNeedOther:"別フォントへ流用するには、いま開いているのと違うフォントを先に開いてください。"
   },
@@ -3309,6 +3349,8 @@ class App{
     this.$("guidePick").onclick=()=>{ this.setRail(false); this.toggleFontDetail(true); const sel=this.$("presetSelect"); sel.focus(); try{ sel.showPicker(); }catch(e){} };
     this.$("guideFile").onclick=()=>this.$("fileInput").click();
     this.$("guideInput").onclick=()=>{ this.setRail(false); this.$("targetInput").focus(); };
+    for(const t of ["keydown","keyup"]) this.$("changeDialog").addEventListener(t,e=>e.stopPropagation());
+    for(const [id,v] of [["changeCancel","cancel"],["changeNew","fresh"],["changeCarry","carry"]]) this.$(id).onclick=()=>this.$("changeDialog").close(v);
     this._jsonDnd();
     this.$("donorCanvas").addEventListener("pointerdown",(e)=>this.onDonorClick(e));
     window.addEventListener("keydown",e=>this.onKey(e,true));
@@ -3893,7 +3935,7 @@ class App{
     this._renderPresets(fonts);
     this.banner("fontBanner","ok",USER_SETTINGS.strings.presetDirPicked(fonts.length));
   }
-  async loadPreset(path){
+  async loadPreset(path,opts={}){
     const d=FONT_CATALOG.describe(path);
     const name=path.split("/").pop();
     this.banner("fontBanner","ok",USER_SETTINGS.strings.loading(name));
@@ -3909,9 +3951,10 @@ class App{
       this.$("fontBanner").innerHTML=`<div class="banner err" style="margin-top:10px">${USER_SETTINGS.strings.presetFetchFail(name)}</div>`
         +`<button class="btn ghost" id="presetPickDir2" style="margin-top:8px">fonts フォルダを選ぶ</button>`;
       this.$("presetPickDir2").onclick=()=>this.$("fontDirInput").click();
+      this._syncPresetSelect();
       return;
     }
-    return this.loadFontBuffer(name,buf,{prefer:d.prefer,path});
+    return this.loadFontBuffer(name,buf,{prefer:d.prefer,path,...opts});
   }
 
   /* ---- TTC の書体選択 ---- */
@@ -3932,8 +3975,47 @@ class App{
     return hit?hit.index:null;
   }
 
+  // CHANGE BASE FONT
+  _syncPresetSelect(){ const sel=this.$("presetSelect"); sel.value=this.fontPath||""; if(sel.value!==(this.fontPath||"")) sel.value=""; }
+  async _planCarry(font){
+    const data=this._projectData(), edited=Object.keys(data.glyphs), cps=edited.filter(k=>k[0]==="u").map(k=>parseInt(k.slice(1),10));
+    const all=[...new Set([...this.worklist,...cps])];
+    await this._ensureExt(font,this._projectCps(data,all));
+    const done=edited.length?this._replayRecipes(font,data,{partial:false}).results.filter(r=>r.clean):[];
+    const ok=new Set(done.map(r=>r.cp)), str=a=>a.map(cp=>String.fromCodePoint(cp));
+    return {
+      edited:edited.length, done, lostCount:edited.length-done.length, lost:str(cps.filter(cp=>!ok.has(cp)&&font.cmapMap.has(cp))),
+      list:all.filter(cp=>font.cmapMap.has(cp)), missing:str(all.filter(cp=>!font.cmapMap.has(cp)))
+    };
+  }
+  _askFontChange(name,plan){
+    const C=USER_SETTINGS.strings.change, dlg=this.$("changeDialog");
+    this.$("changeTitle").textContent=C.title(name);
+    this.$("changeNow").textContent=C.now(plan.edited);
+    this.$("changeKeep").textContent=[plan.done.length?C.keep(plan.done.length):C.keepNone,plan.lost.length?C.lost(C.chars(plan.lost)):"",plan.missing.length?C.absent(C.chars(plan.missing)):"",plan.lostCount?C.backup:""].join("");
+    this.$("changeFresh").textContent=C.fresh;
+    dlg.returnValue="cancel";
+    return new Promise(res=>{ dlg.addEventListener("close",()=>res(dlg.returnValue||"cancel"),{once:true}); dlg.showModal(); });
+  }
+  _carryMessage(plan,saved,old){
+    const C=USER_SETTINGS.strings.change, out=[];
+    if(plan){
+      if(plan.done.length) out.push(C.carried(plan.done.length)); else if(plan.list.length) out.push(C.listed(plan.list.length));
+      if(plan.lost.length) out.push(C.redo(C.chars(plan.lost)));
+      if(plan.missing.length) out.push(C.missing(C.chars(plan.missing)));
+    }
+    if(saved) out.push(C.saved(saved,old));
+    return out.map(t=>t.replace(/&/g,"&amp;").replace(/</g,"&lt;")).join("<br>");
+  }
   async loadFontBuffer(fileName,buf,opts={}){
-    let name=fileName;
+    if(this._changingFont) return;
+    this._changingFont=true;
+    try{ return await this._openFontBuffer(fileName,buf,opts); }
+    finally{ this._changingFont=false; this._syncPresetSelect(); }
+  }
+  async _openFontBuffer(fileName,buf,opts){
+    let name=fileName, plan=null, saved="";
+    const oldName=this.fontName;
     try{
       if(TTFFont.isCollection(buf)){
         const faces=TTFFont.listCollectionFaces(buf);
@@ -3947,10 +4029,18 @@ class App{
         name=fileName.replace(/\.[^.]+$/,"")+"-"+faceTag+".ttf";
       }
       this.$("facePick").style.display="none";
-      this.font=new TTFFont(buf);
+      let next=new TTFFont(buf);
+      if(this.font&&!opts.fresh&&(this.font.editedGlyphs.size||this.worklist.length)){
+        plan=await this._planCarry(next);
+        const choice=plan.edited?await this._askFontChange(name,plan):"carry";
+        if(choice==="cancel"){ this.$("fontBanner").innerHTML=this._fontNotice||""; return; }
+        if(choice==="fresh"||plan.lostCount) saved=this.saveProject();
+        if(choice==="fresh"){ plan=null; next=new TTFFont(buf); this.targetChar=""; }
+      }
+      this.font=next;
       this.fontName=name; this.fontPath=opts.path||null; this.fontBuf=buf; this._batchExtra=[]; this._batchChecked=null;
-      { const sel=this.$("presetSelect"); sel.value=this.fontPath||""; if(sel.value!==(this.fontPath||"")) sel.value=""; }
-      this.recipes=new Map(); this.history.reset(); this.worklist=[]; this.gaijiMap=new Map();
+      this.recipes=new Map(); this.history.reset(); this.worklist=plan?plan.list:[]; this.gaijiMap=new Map();
+      if(plan) for(const x of plan.done) this.recipes.set(x.gid,x.recipe);
       this.exportInfo=null; this.exportOpts=null;
       this.$("fileState").textContent=name; this.$("fileState").title=name; this.$("fontMeta").textContent=USER_SETTINGS.strings.fontMeta(this.font.numGlyphs);
       this.toggleFontDetail(false);
@@ -3961,7 +4051,7 @@ class App{
       const lic=this.font.licenseInfo();
       if(lic.level==="ng") msg+=`<div class="banner err" style="margin-top:8px">${USER_SETTINGS.strings.licenseNg}</div>`;
       else if(lic.level==="warn") msg+=`<div class="banner warn" style="margin-top:8px">${USER_SETTINGS.strings.licenseWarn(lic.label)}</div>`;
-      this.$("fontBanner").innerHTML=msg;
+      this.$("fontBanner").innerHTML=this._fontNotice=msg;
       this.$("exportBtn").disabled=false;
       this.$("exportGaijiBtn").disabled=false;
       this.editor.clear();
@@ -3969,13 +4059,15 @@ class App{
       this.targetChar=""; this.targetGid=-1; this.editor.upm=0; this.donorChar=""; this.donorGid=-1; this.donorContours=[]; this.donorSel=new Set(); this.renderDonorContours();
       this.banner("bulkBanner",null); this.banner("targetBanner",null);
       if(reopen) this.openTarget(reopen); else { this.editor.draw(); this.updateCandidates(); this.refreshEdited(); this.syncPanels(); }
+      const note=this._carryMessage(plan,saved,oldName);
+      this.banner("exportBanner",note?"ok":null,note);
     }catch(err){
+      const S=USER_SETTINGS.strings, map={CFF:S.unsupportedCFF,TTC:S.unsupportedTTC,NOGLYF:S.noGlyf}, reason=map[err&&err.code]||S.parseFail;
+      if(this.font&&this.fontName===oldName){ this.banner("fontBanner","err",reason+"<br>"+S.change.kept); return; }
       this.font=null; this.targetChar=""; this.targetGid=-1; this.editor.upm=0; this.editor.clear();
       this.$("fileState").textContent=USER_SETTINGS.strings.noFont; this.$("fontMeta").textContent=""; this.toggleFontDetail(true); this.updateCandidates(); this.refreshEdited();
        this.$("exportBtn").disabled=true; this.$("exportGaijiBtn").disabled=true;
-      const S=USER_SETTINGS.strings;
-      const map={CFF:S.unsupportedCFF,TTC:S.unsupportedTTC,NOGLYF:S.noGlyf};
-      this.banner("fontBanner","err", map[err&&err.code] || S.parseFail);
+      this.banner("fontBanner","err",reason);
     }
   }
   // ORIGIN OF GLYPHS
@@ -5223,8 +5315,9 @@ class App{
   }
   saveProject(){
     if(!this.font){ return; }
-    const blob=new Blob([JSON.stringify(this._projectData())],{type:"application/json"});
-    this._downloadBlob(blob,(this.fontName||"kyujitai").replace(/\.[^.]+$/,"")+"-work.json");
+    const blob=new Blob([JSON.stringify(this._projectData())],{type:"application/json"}), name=(this.fontName||"kyujitai").replace(/\.[^.]+$/,"")+"-work.json";
+    this._downloadBlob(blob,name);
+    return name;
   }
   async loadProject(file){
     if(!this.font){ this.banner("exportBanner","warn",USER_SETTINGS.strings.needFontFirst); return; }
@@ -5316,7 +5409,7 @@ class KyujitaiApi{
     const hit=(await this.fonts()).fonts.find(f=>f.path===name||key(f.name)===key(name)||key(f.path.split("/").pop().replace(/\.[^.]+$/,""))===key(name));
     if(!hit) throw new Error(E.font(name));
     app.targetChar=""; app.targetGid=-1;
-    await app.loadPreset(hit.path);
+    await app.loadPreset(hit.path,{fresh:true});
     if(!app.font||app.fontPath!==hit.path) throw new Error(E.fontLoad(name));
     return {font:hit.name,path:hit.path,glyphs:app.font.numGlyphs};
   }
