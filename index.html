@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>旧字体グリフ・エディタ</title>
+<title>旧字体エディタ</title>
 <meta name="ai-instructions" content="AIで操作する場合は AGENTS.md を読み、window.kyujitai の命令を使う。一覧は await window.kyujitai.help()。">
 <link rel="help" href="AGENTS.md">
 <style>
@@ -113,6 +113,7 @@ html,body{overflow:hidden}
 .notice-x:hover{background:var(--control-hover)}
 .progress{display:flex;align-items:center;gap:12px;font-size:13px}
 .progress progress{flex:1;max-width:420px;height:10px;accent-color:var(--edit)}
+.progress .btn{width:auto;flex:none;min-height:32px;padding:0 14px;font-size:12px}
 .progress b{min-width:44px;font-variant-numeric:tabular-nums}
 
 /* ===== STAGE ===== */
@@ -233,6 +234,8 @@ input::placeholder{color:var(--ink-faint);opacity:1}
 .cand .cch{font-size:22px;line-height:1.1}
 .cand .ctag{font-size:12px;line-height:1.25;color:var(--ink-dim)}
 .cand .cact{display:flex;gap:6px}
+.cand.using{border-color:var(--ok-ink)}
+.cand .btn[aria-disabled="true"]{background:var(--ok-soft);color:var(--ok-ink);cursor:default}
 .cand .btn{flex:1;min-height:32px;padding:3px 4px;font-size:12px;white-space:nowrap}
 
 .parts-group-title{font-size:12px;color:var(--donor-ink);margin:14px 0 8px;font-weight:600}
@@ -366,7 +369,15 @@ input::placeholder{color:var(--ink-faint);opacity:1}
   position:fixed;inset:0;background:var(--backdrop);display:none;place-items:center;z-index:40;padding:20px
 }
 .overlay.show{display:grid}
+dialog.modal{margin:auto;color:var(--ink)}
+dialog.modal::backdrop{background:var(--backdrop)}
+.change-list{margin:12px 0 18px;padding:0;list-style:none;font-size:13px;line-height:1.7}
+.change-list li+li{margin-top:10px}
+.change-list b{display:block}
+.change-foot{display:flex;flex-wrap:wrap;gap:8px}
+.change-foot .btn{width:auto;flex:1 1 auto;min-height:40px;font-size:14px}
 .modal{background:var(--panel);border:none;border-radius:var(--radius-l);box-shadow:0 0 0 1px var(--line-strong);max-width:520px;width:100%;padding:22px}
+.modal:focus{outline:none}
 .modal h2{margin:0 0 8px;font-size:17px;font-weight:600}
 .modal p{color:var(--ink-dim);font-size:13px;margin:8px 0}
 .modal .code{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-xs);padding:10px;color:var(--ink-dim);white-space:pre-wrap;margin:12px 0}
@@ -446,10 +457,11 @@ details.exp-sec{padding:0}
 .exp-sum{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--line)}
 .exp-sum.ok{background:var(--ok-soft);color:var(--ok-ink)}
 .exp-sum.bad{background:var(--danger-soft);color:var(--danger)}
+.exp-sum.todo{background:var(--warn-soft);color:var(--on-warn-soft)}
 .exp-sum b{font-size:14px}
 .exp-sum ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:13px}
-.exp-sum li{display:flex;align-items:center;gap:10px}
-.exp-sum li button{border:none;border-radius:8px;min-height:26px;padding:0 10px;background:var(--panel);color:var(--ink);font-size:12px}
+.exp-sum li,.exp-todo{display:flex;align-items:center;gap:10px;font-size:13px}
+.exp-sum li button,.exp-todo button{flex:none;border:none;border-radius:8px;min-height:26px;padding:0 10px;background:var(--panel);color:var(--ink);font-size:12px}
 .exp-foot{display:flex;gap:8px;padding:12px 22px 16px;border-top:1px solid var(--line);flex:none}
 .exp-foot .btn{width:auto;flex:1;min-height:40px;font-size:14px}
 
@@ -462,6 +474,13 @@ details.exp-sec{padding:0}
 .help-head{display:flex;align-items:center;gap:10px;padding:8px 12px 8px 20px;min-height:52px;flex:none}
 .help-head h2{margin:0;font-size:17px;font-weight:600}
 .help-head .hspacer{flex:1}
+.help-search{width:260px;min-width:0;min-height:34px;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--panel);color:var(--ink);font:inherit;font-size:13px}
+.help-count{font-size:12px;color:var(--ink-dim);white-space:nowrap}
+.help-body.searching .help-panel{display:block;animation:none}
+.help-body.searching .help-panel>.miss{display:none}
+.help-body.searching .help-sec{margin-bottom:12px}
+.help-body.searching .help-sec h3::before{content:attr(data-tab) " ＞ ";color:var(--ink-dim);font-weight:400}
+::highlight(help-hit){background-color:var(--donor);color:var(--on-donor)}
 .help-x{width:32px;height:32px;border:none;background:transparent;color:var(--ink);border-radius:var(--radius);font-size:16px;display:grid;place-items:center}
 .help-x:hover{background:var(--control-hover)}
 .help-tabs{display:inline-flex;gap:2px;margin:0 20px 10px;padding:2px;border-radius:var(--radius);background:var(--control);align-self:flex-start;flex:none}
@@ -736,7 +755,7 @@ a.link:hover{text-decoration:underline}
         <h2>作業ファイル</h2>
         <div class="btnrow files">
           <button class="btn" id="projSave" aria-label="作業ファイルを保存" title="編集の途中経過を .json に保存します">保存</button>
-          <button class="btn" id="jsonDrop" aria-label="作業ファイルを開く" title="保存した .json を開いて続きから編集します。ここや画面のどこかへドロップしても開けます">開く</button>
+          <button class="btn" id="jsonDrop" aria-label="作業ファイルを読み込む" title="保存した .json を開いて続きから編集します。ここや画面のどこかへドロップしても読み込めます">読み込む</button>
           <button class="btn" id="projReuse" title="別のフォントを開いた状態で .json を選ぶと、編集記録を基に旧字体化を自動で再現します">別フォントへ流用</button>
         </div>
         <input type="file" id="projInput" accept=".json" hidden>
@@ -750,11 +769,13 @@ a.link:hover{text-decoration:underline}
 
 <!-- ===== HELP MODAL ===== -->
 <div class="overlay" id="helpOverlay">
-  <div class="modal help-modal">
+  <div class="modal help-modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle" tabindex="-1">
     <div class="help-head">
-      <h2>使い方</h2>
+      <h2 id="helpTitle">使い方</h2>
       <div class="hspacer"></div>
-      <button class="help-x" id="helpClose" title="閉じる（モーダル外クリックでも閉じます）">✕</button>
+      <span class="help-count" id="helpCount" role="status"></span>
+      <input class="help-search" id="helpSearch" type="search" placeholder="使い方を検索（例：ライセンス）" aria-label="使い方を検索" autocomplete="off">
+      <button class="help-x" id="helpClose" title="閉じる（Esc、または枠の外をクリック）">✕</button>
     </div>
     <div class="help-tabs">
       <button class="help-tab on" data-tab="use">基本の流れ</button>
@@ -790,7 +811,7 @@ a.link:hover{text-decoration:underline}
 
         <div class="help-sec">
           <h3>旧字体候補・一括変換・部品一覧</h3>
-          <p><b>旧字体候補</b>：対象文字に旧字体・異体字（別コード or IVS）があれば、右の「旧字体の候補」に一覧表示。複数あるときは字形を見て選べます。「この字に置換」で丸ごと、「部品を借りる」で部品取りに使えます。</p>
+          <p><b>旧字体候補</b>：対象文字に旧字体・異体字（別コード or IVS）があれば、右の「旧字体の候補」に一覧表示。複数あるときは字形を見て選べます。「この字に置換」で丸ごと、「部品だけ借りる」で一部の部品だけを使えます。いま使っている候補には「✓ 使用中」と出ます。</p>
           <p><b>一括変換</b>（左の「旧字体へ一括変換」）：未編集の字を候補で自動変換します。候補が複数ある字や文脈依存の字（弁＝辨/瓣/辯、余、予 など）は自動変換せず、変換後に出る「候補を選ぶ」でまとめて選びます。「戻す」1回で、まとめて選ぶ前に戻ります。</p>
           <p><b>おすすめの部品</b>：旧字体の候補がない字（蝉・掴・頬など）では、「部品を借りる」に「使える字」が出ます。押すと部品が表示され、必要な輪郭だけ足すことも、丸ごと置き換えることもできます。</p>
           <p><b>部品一覧</b>：右の「部品を借りる」の「部品一覧」で、旧字体作成によく使う偏旁・要素を一覧から選べます。字形は読み込んだフォントから採るので、明朝／ゴシック等に自動で揃います。</p>
@@ -851,10 +872,11 @@ a.link:hover{text-decoration:underline}
       <div class="help-panel" id="helpPanel-save">
         <div class="help-sec">
           <h3>作業ファイル・別フォントへ流用</h3>
-          <p><b>作業を保存</b>（右下の「作業ファイル」の「保存」）で作業JSONを書き出せます。「開く」、または画面のどこにでもドラッグ＆ドロップで読み込めます。</p>
+          <p><b>作業を保存</b>（右下の「作業ファイル」の「保存」）で作業ファイル（.json）を保存できます。「読み込む」、または画面のどこにでもドラッグ＆ドロップで読み込めます。</p>
+          <p><b>編集の途中でフォントを変える</b>：確認が出ます。「引き継いで変える」は、旧字体化を新しいフォントの字形で作り直します。手作業で直した字は引き継げないので、変更前の作業を作業ファイルに保存してから変えます。「保存して新しく始める」は、作業ファイルに保存してから一覧を空にします。</p>
           <p><b>別フォントへ流用</b>：別の明朝／ゴシックを開いた状態で実行すると、旧字体化を新フォント側の字形で自動的に作り直します（外見をコピーするのではなく、操作＝レシピを再生）。手作業で点を動かした字は「要確認」として案内します。</p>
           <p><b>自動保存</b>（画面上部のスイッチ）：オンの間は作業をこのブラウザ内に自動保存し、次に開いたときに自動で復元します（フォントや作業はPCの外へは送信されません）。オフにすると保存データを削除し、ブラウザを閉じると作業は破棄されます。オフで編集中に閉じようとすると確認が出ます。</p>
-          <p><b>ほかの太さもまとめて書き出す</b>（書き出し画面。見出しを押すと開きます）：同じ書体のほかの太さにチェックを入れると、同じ旧字体化をその太さの字形で再現して一緒に書き出します。「Bold は同じフォント名の太字として組にする」がONなら、Regular と Bold が1つのフォント名にまとまり、Word / PowerPoint の B ボタンで切り替わります。手作業で点を動かした字は太さごとに作業が必要です（「要確認」に表示）。</p>
+          <p><b>ほかの太さもまとめて書き出す</b>（書き出し画面。見出しを押すと開きます）：同じ書体のほかの太さにチェックを入れると、同じ旧字体化をその太さの字形で再現して一緒に書き出します。書き出しの途中でやめるときは、画面上部の「中止」を押します（保存済みのファイルは残ります）。「Bold は同じフォント名の太字として組にする」がONなら、Regular と Bold が1つのフォント名にまとまり、Word / PowerPoint の B ボタンで切り替わります。手作業で点を動かした字は太さごとに作業が必要です（「要確認」に表示）。</p>
           <p><b>プレビュー</b>：見出しをドラッグすると切り離して移動でき、右下の角でサイズ変更（「元の位置へ」か見出しのダブルクリックで戻る）。「縦」で縦書き表示、「＋TTF」で書き出したTTFを読み込んで比較できます。</p>
         </div>
 
@@ -987,8 +1009,8 @@ a.link:hover{text-decoration:underline}
 
 <!-- ===== PARTS PALETTE MODAL ===== -->
 <div class="overlay" id="partsOverlay">
-  <div class="modal" style="max-width:680px">
-    <h2>部品一覧</h2>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="partsTitle" tabindex="-1" style="max-width:680px">
+    <h2 id="partsTitle">部品一覧</h2>
     <p id="partsStyle" class="hint" style="margin:2px 0 6px"></p>
     <p class="hint" id="partsNote" style="margin:0 0 10px"></p>
     <div id="partsBody" style="max-height:60vh;overflow:auto"></div>
@@ -996,11 +1018,26 @@ a.link:hover{text-decoration:underline}
   </div>
 </div>
 
+<!-- ===== FONT CHANGE DIALOG ===== -->
+<dialog class="modal" id="changeDialog" aria-labelledby="changeTitle">
+  <h2 id="changeTitle"></h2>
+  <p id="changeNow"></p>
+  <ul class="change-list">
+    <li><b>引き継いで変える</b><span id="changeKeep"></span></li>
+    <li><b>保存して新しく始める</b><span id="changeFresh"></span></li>
+  </ul>
+  <div class="change-foot">
+    <button class="btn ghost" id="changeCancel">やめる</button>
+    <button class="btn ghost" id="changeNew">保存して新しく始める</button>
+    <button class="btn accent" id="changeCarry" autofocus>引き継いで変える</button>
+  </div>
+</dialog>
+
 <!-- ===== CANDIDATE PICKER MODAL ===== -->
 <div class="overlay" id="pickOverlay">
-  <div class="modal exp-modal">
+  <div class="modal exp-modal" role="dialog" aria-modal="true" aria-labelledby="pickTitle" tabindex="-1">
     <div class="exp-head">
-      <h2>候補が複数ある字を選ぶ</h2>
+      <h2 id="pickTitle">候補が複数ある字を選ぶ</h2>
       <p class="hint" style="margin:2px 0 0">使う字をそれぞれ1つ選びます。選ばなかった字は未編集のまま残ります。　<b id="pickCount"></b></p>
     </div>
     <div class="exp-body" id="pickBody"></div>
@@ -1013,9 +1050,9 @@ a.link:hover{text-decoration:underline}
 
 <!-- ===== MISSING KANJI MODAL ===== -->
 <div class="overlay" id="extOverlay">
-  <div class="modal exp-modal">
+  <div class="modal exp-modal" role="dialog" aria-modal="true" aria-labelledby="extTitle" tabindex="-1">
     <div class="exp-head">
-      <h2>フォントにない漢字</h2>
+      <h2 id="extTitle">フォントにない漢字</h2>
       <p class="hint" style="margin:2px 0 0">追加したい字を選びます。「日本の漢字」は、日本の文字規格や戸籍などで使われる字です。</p>
       <div class="ext-nav">
         <div class="seg" id="extScope" role="group" aria-label="漢字の種類">
@@ -1038,10 +1075,10 @@ a.link:hover{text-decoration:underline}
 
 <!-- ===== EXPORT PRE-CHECK MODAL ===== -->
 <div class="overlay" id="exportOverlay">
-  <div class="modal exp-modal">
+  <div class="modal exp-modal" role="dialog" aria-modal="true" aria-labelledby="exportTitle" tabindex="-1">
     <div class="exp-head">
-      <h2>書き出し</h2>
-      <p class="hint" style="margin:2px 0 0">結果が「問題なし」なら、そのまま書き出せます。</p>
+      <h2 id="exportTitle">書き出し</h2>
+      <p class="hint" style="margin:2px 0 0">結果が「問題なし」なら、そのまま書き出せます。旧字体にしていない字が残っているときも、ここに出ます。</p>
     </div>
     <div class="exp-body">
       <div class="exp-sum" id="expSummary" role="status"></div>
@@ -1057,16 +1094,16 @@ a.link:hover{text-decoration:underline}
           <thead><tr><th scope="col">項目</th><th scope="col">変更前</th><th scope="col">変更後</th></tr></thead>
           <tbody>
           <tr><th scope="row">書き出すファイル名</th><td id="expFileName">—</td><td id="expFileNameNew">—</td></tr>
-          <tr><th scope="row">フォント名（TTF名1）</th><td id="expFamily">—</td><td id="expFamilyNew">—</td></tr>
-          <tr><th scope="row">日本語フォント名（TTF名1）</th><td id="expFamilyJaRow">—</td><td id="expFamilyJaRowNew">—</td></tr>
-          <tr><th scope="row">スタイル（TTF名2）</th><td id="expSubfamily">—</td><td id="expSubfamilyNew">—</td></tr>
-          <tr><th scope="row">フルネーム（TTF名4）</th><td id="expFullName">—</td><td id="expFullNameNew">—</td></tr>
-          <tr><th scope="row">PostScript名（TTF名6）</th><td id="expPsname">—</td><td id="expPsnameNew">—</td></tr>
-          <tr><th scope="row">一意ID（TTF名3）</th><td id="expUniqueID">—</td><td id="expUniqueIDNew">—</td></tr>
-          <tr><th scope="row">バージョン（TTF名5）</th><td id="expVersion">—</td><td id="expVersionNew">—</td></tr>
+          <tr><th scope="row" title="フォント名（TTF名1）">フォント名</th><td id="expFamily">—</td><td id="expFamilyNew">—</td></tr>
+          <tr><th scope="row" title="日本語フォント名（TTF名1）">日本語フォント名</th><td id="expFamilyJaRow">—</td><td id="expFamilyJaRowNew">—</td></tr>
+          <tr><th scope="row" title="スタイル（TTF名2）">スタイル</th><td id="expSubfamily">—</td><td id="expSubfamilyNew">—</td></tr>
+          <tr><th scope="row" title="フルネーム（TTF名4）">フォント名とスタイル</th><td id="expFullName">—</td><td id="expFullNameNew">—</td></tr>
+          <tr><th scope="row" title="PostScript名（TTF名6）">内部で使う名前</th><td id="expPsname">—</td><td id="expPsnameNew">—</td></tr>
+          <tr><th scope="row" title="一意ID（TTF名3）">識別番号</th><td id="expUniqueID">—</td><td id="expUniqueIDNew">—</td></tr>
+          <tr><th scope="row" title="バージョン（TTF名5）">バージョン</th><td id="expVersion">—</td><td id="expVersionNew">—</td></tr>
           <tr><th scope="row">スタイルの目印</th><td id="expStyleBits">—</td><td id="expStyleBitsNew">—</td></tr>
-          <tr id="expTypoFamRow" style="display:none"><th scope="row">優先ファミリー（TTF名16）</th><td id="expTypoFam">—</td><td id="expTypoFamNew">—</td></tr>
-          <tr id="expTypoSubRow" style="display:none"><th scope="row">優先スタイル（TTF名17）</th><td id="expTypoSubfam">—</td><td id="expTypoSubfamNew">—</td></tr>
+          <tr id="expTypoFamRow" style="display:none"><th scope="row" title="優先ファミリー（TTF名16）">優先するフォント名</th><td id="expTypoFam">—</td><td id="expTypoFamNew">—</td></tr>
+          <tr id="expTypoSubRow" style="display:none"><th scope="row" title="優先スタイル（TTF名17）">優先するスタイル</th><td id="expTypoSubfam">—</td><td id="expTypoSubfamNew">—</td></tr>
           </tbody>
         </table>
         <p class="exp-warn" id="expSubWarn">スタイルが <b>Regular</b> ではありません。上の「配布用の独自フォント名に書き換える」をONにすると Regular に揃えます。</p>
@@ -1089,7 +1126,7 @@ a.link:hover{text-decoration:underline}
       <div class="exp-sec">
         <h3>同時出力（TTFと一緒に）</h3>
         <div class="exp-batch">
-        <label class="exp-opt"><input type="checkbox" id="expWithJson" checked>設定復元用のJSON</label>
+        <label class="exp-opt"><input type="checkbox" id="expWithJson" checked>作業ファイル（.json）</label>
         <label class="exp-opt"><input type="checkbox" id="expWithReport" checked>字の区分表（.csv）</label>
         <label class="exp-opt"><input type="checkbox" id="expWithLicense" checked>ライセンス文（.txt）</label>
         <label class="exp-opt"><input type="checkbox" id="expWithTte">外字ファイル（.tte）</label>
@@ -1157,7 +1194,7 @@ a.link:hover{text-decoration:underline}
         </div>
       </details>
       <details class="exp-sec" id="expDetCp">
-        <summary>コードページ<span class="state"></span></summary>
+        <summary>対応言語（コードページ）<span class="state"></span></summary>
         <div class="exp-inner">
         <div class="exp-cps">
           <label class="exp-chip" id="expChip932"><input type="checkbox" id="expCp932">932 日本語（必須）</label>
@@ -1173,7 +1210,7 @@ a.link:hover{text-decoration:underline}
         <summary>スタイル・文字範囲<span class="state"></span></summary>
         <div class="exp-inner">
         <p class="exp-note" style="margin-top:0">PowerPointは埋め込みフォントの照合が厳しく、フォントの「自分が何者か」の情報が欠けていると、名前は正しいのに<b>別のフォントに置き換わって</b>字形が反映されないことがあります。下の2つを入れておくと、その照合が通りやすくなります。</p>
-        <label class="exp-opt"><input type="checkbox" id="expSetRegular">この字体を「標準（Regular）」として登録する（fsSelection）</label>
+        <label class="exp-opt"><input type="checkbox" id="expSetRegular">この字体を「標準（Regular）」として登録する</label>
         <label class="exp-opt"><input type="checkbox" id="expRecalcUR">収録している文字の範囲（ulUnicodeRange）を自動で設定し直す</label>
         <label class="exp-opt" id="expDropBmpRow" style="display:none"><input type="checkbox" id="expDropBmp">埋め込みビットマップを削除する（推奨：小さい文字サイズでも編集した字形で表示）</label>
         <p class="exp-warn" id="expRegWarn">このフォントは「標準（Regular）」の目印が無い状態です。PowerPointでの置き換わりの一因になり得ます。上のチェックを入れることを推奨します。</p>
@@ -1185,12 +1222,12 @@ a.link:hover{text-decoration:underline}
         <div class="exp-inner">
         <div class="exp-row"><label>アウトライン形式</label><span class="val" id="expOutline">—</span></div>
         <div class="exp-row"><label>EM（unitsPerEm）</label><span class="val" id="expUpmInfo">—</span></div>
-        <div class="exp-row"><label>グリフ数</label><span class="val" id="expGlyphs">—</span></div>
+        <div class="exp-row"><label>字形の数</label><span class="val" id="expGlyphs">—</span></div>
         <div class="exp-row"><label>フォント外周（xMin,yMin〜xMax,yMax）</label><span class="val" id="expBbox">—</span></div>
         <div class="exp-row"><label>バージョン番号（fontRevision）</label><span class="val" id="expRevision">—</span></div>
         <div class="exp-row"><label>ウェイト（usWeightClass）</label><span class="val" id="expWeight">—</span></div>
         <div class="exp-row"><label>埋め込み許可（fsType）</label><span class="val" id="expFsType">—</span></div>
-        <div class="exp-row"><label>スタイルフラグ（fsSelection）</label><span class="val" id="expFsSel">—</span></div>
+        <div class="exp-row"><label>スタイルの目印（fsSelection）</label><span class="val" id="expFsSel">—</span></div>
         <div class="exp-row"><label>制作者ID（achVendID）</label><span class="val" id="expVendor">—</span></div>
         </div>
       </details>
@@ -1302,21 +1339,24 @@ const USER_SETTINGS = {
   },
   strings:{
     noFont:"フォント未読み込み",
-    unsupportedCFF:"このフォントはCFF形式(.otf)です。本ツールはTrueType輪郭(.ttf)のみ対応します。フォルダごと「OTFをTTFに変換.bat」にドロップすると、一括でTTFに変換できます。",
-    unsupportedTTC:"TTCコレクションを読み込めませんでした。",
+    unsupportedCFF:"このフォントは .otf 形式です。このツールで開けるのは .ttf / .ttc だけです。フォントの入ったフォルダを「OTFをTTFに変換.bat」にドロップして .ttf に変換してから、開き直してください。",
+    unsupportedTTC:"この .ttc は読み込めませんでした。別のフォントを選んでください。",
     ttcPick:(n)=>`このファイルには ${n} 書体が入っています（TTC）。編集する書体を選んでください。`,
     presetFetchFail:(f)=>`「${f}」を読み込めませんでした。ローカルで index.html を直接開いている場合は「起動.bat」から開くか、下のボタンで fonts フォルダを選んでください。`,
     presetDirPicked:(n)=>`fonts フォルダから ${n} 個のフォントを検出しました。`,
     licenseNg:"このフォントは OS やアプリに付属する商用フォントのようです（Windows 付属フォントなど）。規約で改変が認められていないため、書き出しはできません。プレビューでの比較には使えます。",
     licenseWarn:(l)=>`ライセンス：${l}。改変・配布してよいか、フォントの利用規約を確認してから使ってください。`,
     bitmapWarn:"このフォントには埋め込みビットマップ（小さい文字サイズ用の画像）があります。書き出し時に削除しないと、小さいサイズでは編集前の字形が表示されます（書き出し画面で既定で削除します）。",
-    parseFail:"フォントを解析できませんでした。TrueType(.ttf)ファイルかご確認ください。",
-    noGlyf:"glyfテーブルが見つかりません。TrueType輪郭のフォントではない可能性があります。",
-    charMissing:(c)=>`「${c}」はこのフォントに収録されていません（.notdef）。別の字か別フォントをお試しください。`,
+    parseFail:"フォントとして読み込めませんでした。ファイルが壊れているか、フォントではない可能性があります。別の .ttf / .ttc を選ぶか、「収録フォントから選ぶ」を使ってください。",
+    noGlyf:"このフォントの形式には対応していません。元が .otf の場合は、「OTFをTTFに変換.bat」で .ttf に変換してから開いてください。",
+    kanjiOnly:"このツールで編集できるのは漢字です。ひらがな・カタカナ・英数字・記号は、元の字形のまま書き出します。旧字体にしたい漢字を入れてください。",
+    charEmpty:"旧字体にしたい漢字を入れてください。文章をそのまま貼り付けても、漢字だけを取り出します。",
+    charAbsent:(a)=>`「${a.slice(0,10).join("")}」${a.length>10?"など":""}はこのフォントに入っていません。別のフォントを選ぶか、別の字を入れてください。`,
     donorMissing:(c)=>`「${c}」は未収録です。`,
     exportOkSelf:(name)=>`書き出し＆自己検証OK：${name}`,
-    exportSelfFail:"自己検証に失敗しました。書き出しは行われません。編集内容を見直してください。",
-    exportNoEdit:"編集した文字がありません。",
+    exportSelfFail:"書き出し前の検査で異常が見つかったため、保存しませんでした。直前に直した字を「取り消し」で戻してから、もう一度書き出してください。",
+    exportError:(m)=>`書き出せませんでした（${m}）。作業ファイルを保存し、画面を開き直してからもう一度書き出してください。`,
+    exportNoEdit:"まだ編集した字がありません。漢字を開いて旧字体に直してから、書き出してください。",
     needFontFirst:"先にフォントを開いてください。",
     fontMeta:(n)=>`${n.toLocaleString()} 字形`,
     countNone:"",
@@ -1387,19 +1427,48 @@ const USER_SETTINGS = {
     loading:(n)=>`読み込み中：${n}…`,
     exporting:(n)=>`書き出し中：${n}`,
     batchDone:(a,b)=>`書き出しが終わりました（フォント ${a} / ${b} 個）`,
+    batchStop:"中止", batchStopping:"中止しています…",
+    batchStopped:(a,b,rest)=>`書き出しを中止しました（フォント ${a} / ${b} 個を保存済み）。書き出していない太さ：${rest.join("、")}`,
     batchCheck:" 確認が必要なものがあります",
+    candUse:"この字に置換", candUsing:"✓ 使用中",
+    todoHead:(n)=>`旧字体にできる字が ${n}字、未編集のままです`, todoText:(a)=>`「${a.slice(0,20).join("")}」${a.length>20?"など":""}は、元の字形のまま書き出されます。`, todoNone:(a)=>`旧字体の登録がない「${a.slice(0,20).join("")}」${a.length>20?"など":""}は、元の字形のまま書き出します。`, todoOpen:(c)=>`「${c}」を直す`, todoSettings:"設定に問題はありません。このまま書き出すこともできます。",
     checkOk:"問題なし", checkBad:(n)=>`要確認 ${n}件`, checkOkText:"Word / PowerPoint 向けの設定になっています。",
     checks:{
       name:"新しいフォント名を半角英数字で入力してください。",
       sub:"スタイルが Regular ではありません。",
       metrics:"Win値が実際の文字より小さく、Word / PowerPoint で上下が見切れます。",
-      em:"EM が 2048 ではありません。",
-      cp:"コードページが「932 日本語のみ」になっていません。",
+      em:"字の設計サイズ（EM）が 2048 ではありません。",
+      cp:"対応言語（コードページ）が「932 日本語のみ」になっていません。",
       reg:"「標準（Regular）」の目印がありません。",
       lic:"利用規約の条件に合わないため、書き出せません。"
     },
     sampleStep:(i,n,k)=>`作成中… ${i} / ${n}（${k}）`,
     variableWarn:"可変フォント（VF）です。編集は既定インスタンスに適用されますが、可変軸の情報とは同期しません。可能なら静的インスタンス化した.ttfをベースにしてください。",
+    project:{
+      invalid:"これは作業ファイルではありません。「作業ファイル」の「保存」か、書き出しで作られた .json を選んでください。いまの編集は変わっていません。",
+      failed:"作業ファイルを読み込めませんでした。いま開いているフォントが、保存したときと同じか確かめてください。",
+      none:"この作業ファイルには、このフォントに当てはまる字がありませんでした。保存したときと同じフォントを開いてから、読み込んでください。",
+      loaded:(n)=>`作業を読み込みました（${n} 字を復元）`,
+      otherFont:(a,b)=>`この作業は ${a} で保存されたものです。いまは ${b} を開いているため、線の太さやデザインが合わないことがあります。いまのフォントの字形で作り直すには「別フォントへ流用」を使ってください。`
+    },
+    helpHits:(n)=>`${n}件見つかりました`, helpNone:"見つかりません。別の言葉でお試しください。",
+    change:{
+      chars:(a)=>`「${a.slice(0,10).join("")}」${a.length>10?"など":""}`,
+      title:(n)=>`フォントを ${n} に変えますか？`,
+      now:(n)=>`いま ${n}字を編集しています。`,
+      keep:(n)=>`${n}字を、新しいフォントの字形で旧字体に作り直します。`,
+      keepNone:"漢字の一覧だけを引き継ぎます。",
+      lost:(c)=>`${c}は手作業で直した字などのため引き継げず、未編集に戻ります。`,
+      absent:(c)=>`${c}は新しいフォントにないため、一覧から外れます。`,
+      backup:"いまの作業は、作業ファイル（.json）に保存してから変えます。",
+      fresh:"いまの作業を作業ファイル（.json）に保存し、漢字の一覧を空にします。",
+      carried:(n)=>`${n}字を新しいフォントに引き継ぎました。`,
+      listed:(n)=>`漢字の一覧（${n}字）を引き継ぎました。`,
+      redo:(c)=>`${c}は未編集に戻りました。`,
+      missing:(c)=>`${c}は新しいフォントにないため、一覧から外しました。`,
+      saved:(f,old)=>`変更前の作業は ${f} に保存しました。続きを編集するときは、${old} を開いてから「作業ファイル」の「読み込む」で選んでください。`,
+      kept:"いまのフォントと編集は、そのまま残しています。"
+    },
     reuseDone:(a,b)=>`流用完了：${a} 字を自動作成${b?`、${b} 字は要手動確認`:""}。`,
     reuseNeedOther:"別フォントへ流用するには、いま開いているのと違うフォントを先に開いてください。"
   },
@@ -1422,6 +1491,7 @@ const USER_SETTINGS = {
     puaStart:0xE000, puaEnd:0xE0FF,
     needFont:"先にフォントを開いてください。",
     noEdit:"外字にする編集済みの文字がありません。",
+    licenseNg:"このフォントは改変が認められていない商用フォントのようです。外字ファイル（.tte）も改変にあたるため、書き出せません。",
     full:"外字スロット(U+E000–U+E0FF)が満杯です。256字までにしてください。",
     okSelf:(name,n)=>`外字ファイルを書き出しました：${name}（${n} 字）`,
     selfFail:"外字ファイルの自己検証に失敗しました。書き出しを中止しました。"
@@ -2820,6 +2890,7 @@ class Editor{
     else if(this.tool==="scissors") l2=this._cutA?"2点目をクリックで切断（Shiftで水平/垂直に吸着）":"輪郭上の1点目をクリック（角/辺）。2点で分割";
     else if(this.tool==="freehand") l2="ドラッグで輪郭を描く（離すと閉じた図形になります）";
     else if(this.tool==="rotate") l2="ドラッグで回転（Shift+ドラッグで45°ずつ）／ [ ] で1°・Shift+[ ]で15°";
+    else if(this.tool==="pan") l2="ドラッグで画面を動かす（ほかの道具でも、Space を押している間は同じ）";
     else if(this.selPoints.size){
       const bb=this._selBBox(), rd=v=>Math.round(v);
       if(bb.n===1) l2=`点1個選択　<b>X ${rd(bb.x0)}</b> <b>Y ${rd(bb.y0)}</b>　／ ドラッグ移動（Shiftで水平/垂直/45°）・C・Del`;
@@ -2827,7 +2898,7 @@ class Editor{
     }
     else l2="点/辺/内側をクリック、または空きをドラッグで範囲選択";
     const uni=ch?"U+"+ch.codePointAt(0).toString(16).toUpperCase().padStart(4,"0"):"";
-    this.hud.innerHTML=`<span class="hud-ch">${ch||"—"}</span><span class="hud-meta">${uni} ／ glyph #${this.app.targetGid} ／ 輪郭 ${this.contours.length}</span><span>道具 <b>${toolName}</b></span><span class="hud-tip">${l2}</span>`;
+    this.hud.innerHTML=`<span class="hud-ch">${ch||"—"}</span><span class="hud-meta">${uni} ／ 字形番号 ${this.app.targetGid} ／ 輪郭 ${this.contours.length}</span><span>道具 <b>${toolName}</b></span><span class="hud-tip">${l2}</span>`;
   }
 
   /** 画面上の点 (px,py) を中心に拡大縮小 */
@@ -3226,7 +3297,8 @@ class App{
     this.updateUndoButtons();
   }
   _bind(){
-    this.$("fileInput").onchange=(e)=>{ if(e.target.files[0]) this.loadFont(e.target.files[0]); };
+    const pick=(id,fn)=>{ this.$(id).onchange=(e)=>{ const f=e.target.files[0]; if(f) fn(f); e.target.value=""; }; };
+    pick("fileInput",f=>this.loadFont(f));
     this.$("presetSelect").onchange=(e)=>{ if(e.target.value) this.loadPreset(e.target.value); };
     this.$("fontDirInput").onchange=(e)=>this.pickFontDir(e.target.files);
     this.$("expRename").addEventListener("change",()=>this._syncRenameUI());
@@ -3269,7 +3341,9 @@ class App{
     this.$("partsBtn").onclick=()=>this.openParts();
     this.$("partsClose").onclick=()=>this.$("partsOverlay").classList.remove("show");
     this.$("helpOverlay").querySelectorAll(".help-tab").forEach(b=>{ b.onclick=()=>this.switchHelpTab(b.dataset.tab); });
-    for(const id of ["helpOverlay","partsOverlay","exportOverlay","pickOverlay","extOverlay"]){ const ov=this.$(id); ov.addEventListener("click",e=>{ if(e.target===ov) ov.classList.remove("show"); }); }
+    this._bindOverlays();
+    this.$("helpSearch").addEventListener("input",e=>this.searchHelp(e.target.value));
+    this.$("helpSearch").addEventListener("keydown",e=>{ if(e.key==="Escape"&&e.target.value&&!e.isComposing){ e.preventDefault(); e.stopPropagation(); this.switchHelpTab(this._helpTab); } });
     this.$("btnGuide").onclick=()=>this.toggleGuide();
     this.$("btnUndo").onclick=()=>this.history.doUndo();
     this.$("btnRedo").onclick=()=>this.history.doRedo();
@@ -3285,9 +3359,9 @@ class App{
     this.$("helpClose").onclick=()=>this.$("helpOverlay").classList.remove("show");
     this.$("exportCharsBtn").onclick=()=>this.exportEditedChars();
     this.$("projSave").onclick=()=>this.saveProject();
-    this.$("projInput").onchange=(e)=>{ if(e.target.files[0]) this.loadProject(e.target.files[0]); };
+    pick("projInput",f=>this.loadProject(f));
     this.$("projReuse").onclick=()=>this.$("reuseInput").click();
-    this.$("reuseInput").onchange=(e)=>{ if(e.target.files[0]) this.reuseProject(e.target.files[0]); };
+    pick("reuseInput",f=>this.reuseProject(f));
     this.$("bulkConvert").onclick=()=>this.bulkConvert();
     this.composeUpm=USER_SETTINGS.ext.upm;
     this.ext=new ExtGlyphs(path=>this._fetchFontPath(path));
@@ -3309,12 +3383,39 @@ class App{
     this.$("guidePick").onclick=()=>{ this.setRail(false); this.toggleFontDetail(true); const sel=this.$("presetSelect"); sel.focus(); try{ sel.showPicker(); }catch(e){} };
     this.$("guideFile").onclick=()=>this.$("fileInput").click();
     this.$("guideInput").onclick=()=>{ this.setRail(false); this.$("targetInput").focus(); };
+    for(const t of ["keydown","keyup"]) this.$("changeDialog").addEventListener(t,e=>e.stopPropagation());
+    for(const [id,v] of [["changeCancel","cancel"],["changeNew","fresh"],["changeCarry","carry"]]) this.$(id).onclick=()=>this.$("changeDialog").close(v);
     this._jsonDnd();
     this.$("donorCanvas").addEventListener("pointerdown",(e)=>this.onDonorClick(e));
     window.addEventListener("keydown",e=>this.onKey(e,true));
     window.addEventListener("keyup",e=>this.onKey(e,false));
     // 別ウィンドウに切り替えたときに Space / Ctrl / Alt が押されたままにならないよう解除
     window.addEventListener("blur",()=>{ this.spaceDown=this.ctrlDown=this.altDown=false; this.editor.updateCursor(); });
+  }
+  // MODAL WINDOWS
+  _bindOverlays(){
+    const close={helpOverlay:"helpClose",partsOverlay:"partsClose",exportOverlay:"expCancel",pickOverlay:"pickCancel",extOverlay:"extCancel"};
+    this._openOverlays=[];
+    for(const id of Object.keys(close)){
+      const ov=this.$(id);
+      ov.addEventListener("click",e=>{ if(e.target===ov) this.$(close[id]).click(); });
+      new MutationObserver(()=>this._syncOverlay(ov)).observe(ov,{attributes:true,attributeFilter:["class"]});
+    }
+    this._closeTopOverlay=()=>{ const top=this._openOverlays.at(-1); if(top) this.$(close[top.ov.id]).click(); };
+  }
+  _syncOverlay(ov){
+    const shown=ov.classList.contains("show"), i=this._openOverlays.findIndex(x=>x.ov===ov), app=document.querySelector(".app");
+    if(shown===(i>=0)) return;
+    if(shown){
+      this._openOverlays.push({ov,back:document.activeElement});
+      app.inert=true;
+      if(!ov.contains(document.activeElement)) ov.querySelector(".modal").focus({preventScroll:true});
+      return;
+    }
+    const [{back}]=this._openOverlays.splice(i,1);
+    app.inert=this._openOverlays.length>0;
+    const now=document.activeElement;
+    if((!now||now===document.body||ov.contains(now))&&back&&back.isConnected) back.focus({preventScroll:true});
   }
   _dnd(){
     const dz=this.$("dropzone");
@@ -3447,6 +3548,7 @@ class App{
     return inside;
   }
   onKey(e,down){
+    if(this._openOverlays.length){ if(down&&e.key==="Escape"&&!e.isComposing){ e.preventDefault(); this._closeTopOverlay(); } return; }
     if(e.key==="Control"||e.key==="Meta") this.ctrlDown=down;
     if(e.key==="Alt"){ this.altDown=down; if(this.spaceDown) e.preventDefault(); }
     if(["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName) || e.target.isContentEditable){ this.editor.updateCursor(); return; }
@@ -3572,8 +3674,33 @@ class App{
     if(g){ this.$("guideStep").textContent=g.step; this.$("guideTitle").textContent=g.title; this.$("guideText").textContent=g.text; this.$("guideBtns1").hidden=!!this.font; this.$("guideBtns2").hidden=!this.font; }
   }
   _paint(){ return new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0))); }
+  searchHelp(text){
+    const ov=this.$("helpOverlay"), body=ov.querySelector(".help-body"), S=USER_SETTINGS.strings, norm=t=>t.normalize("NFKC").toLowerCase();
+    const words=norm(text).split(/\s+/).filter(Boolean), ranges=[];
+    if(!words.length){ this.switchHelpTab(this._helpTab||"use"); return; }
+    let hits=0;
+    ov.querySelectorAll(".help-tab").forEach(b=>b.classList.remove("on"));
+    body.classList.add("searching");
+    for(const tab of ov.querySelectorAll(".help-tab")) for(const el of this.$("helpPanel-"+tab.dataset.tab).children){
+      const all=norm(el.textContent), hit=words.every(w=>all.includes(w)), h=el.querySelector("h3");
+      el.classList.toggle("miss",!hit); if(h) h.dataset.tab=tab.textContent;
+      if(!hit) continue;
+      hits++;
+      const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+      while(walk.nextNode()){
+        const node=walk.currentNode, t=node.data.toLowerCase();
+        for(const w of words) for(let i=t.indexOf(w);i>=0;i=t.indexOf(w,i+w.length)){ const g=new Range(); g.setStart(node,i); g.setEnd(node,i+w.length); ranges.push(g); }
+      }
+    }
+    if(window.Highlight&&CSS.highlights) CSS.highlights.set("help-hit",new Highlight(...ranges));
+    this.$("helpCount").textContent=hits?S.helpHits(hits):S.helpNone;
+    body.scrollTop=0;
+  }
   switchHelpTab(tab){
     const ov=this.$("helpOverlay");
+    this._helpTab=tab; this.$("helpSearch").value=""; this.$("helpCount").textContent="";
+    ov.querySelector(".help-body").classList.remove("searching");
+    if(window.Highlight&&CSS.highlights) CSS.highlights.delete("help-hit");
     ov.querySelectorAll(".help-tab").forEach(b=>b.classList.toggle("on", b.dataset.tab===tab));
     ov.querySelectorAll(".help-panel").forEach(p=>p.classList.toggle("on", p.id==="helpPanel-"+tab));
     const body=ov.querySelector(".help-body"); if(body) body.scrollTop=0;
@@ -3893,7 +4020,7 @@ class App{
     this._renderPresets(fonts);
     this.banner("fontBanner","ok",USER_SETTINGS.strings.presetDirPicked(fonts.length));
   }
-  async loadPreset(path){
+  async loadPreset(path,opts={}){
     const d=FONT_CATALOG.describe(path);
     const name=path.split("/").pop();
     this.banner("fontBanner","ok",USER_SETTINGS.strings.loading(name));
@@ -3909,9 +4036,10 @@ class App{
       this.$("fontBanner").innerHTML=`<div class="banner err" style="margin-top:10px">${USER_SETTINGS.strings.presetFetchFail(name)}</div>`
         +`<button class="btn ghost" id="presetPickDir2" style="margin-top:8px">fonts フォルダを選ぶ</button>`;
       this.$("presetPickDir2").onclick=()=>this.$("fontDirInput").click();
+      this._syncPresetSelect();
       return;
     }
-    return this.loadFontBuffer(name,buf,{prefer:d.prefer,path});
+    return this.loadFontBuffer(name,buf,{prefer:d.prefer,path,...opts});
   }
 
   /* ---- TTC の書体選択 ---- */
@@ -3932,8 +4060,47 @@ class App{
     return hit?hit.index:null;
   }
 
+  // CHANGE BASE FONT
+  _syncPresetSelect(){ const sel=this.$("presetSelect"); sel.value=this.fontPath||""; if(sel.value!==(this.fontPath||"")) sel.value=""; }
+  async _planCarry(font){
+    const data=this._projectData(), edited=Object.keys(data.glyphs), cps=edited.filter(k=>k[0]==="u").map(k=>parseInt(k.slice(1),10));
+    const all=[...new Set([...this.worklist,...cps])];
+    await this._ensureExt(font,this._projectCps(data,all));
+    const done=edited.length?this._replayRecipes(font,data,{partial:false}).results.filter(r=>r.clean):[];
+    const ok=new Set(done.map(r=>r.cp)), str=a=>a.map(cp=>String.fromCodePoint(cp));
+    return {
+      edited:edited.length, done, lostCount:edited.length-done.length, lost:str(cps.filter(cp=>!ok.has(cp)&&font.cmapMap.has(cp))),
+      list:all.filter(cp=>font.cmapMap.has(cp)), missing:str(all.filter(cp=>!font.cmapMap.has(cp)))
+    };
+  }
+  _askFontChange(name,plan){
+    const C=USER_SETTINGS.strings.change, dlg=this.$("changeDialog");
+    this.$("changeTitle").textContent=C.title(name);
+    this.$("changeNow").textContent=C.now(plan.edited);
+    this.$("changeKeep").textContent=[plan.done.length?C.keep(plan.done.length):C.keepNone,plan.lost.length?C.lost(C.chars(plan.lost)):"",plan.missing.length?C.absent(C.chars(plan.missing)):"",plan.lostCount?C.backup:""].join("");
+    this.$("changeFresh").textContent=C.fresh;
+    dlg.returnValue="cancel";
+    return new Promise(res=>{ dlg.addEventListener("close",()=>res(dlg.returnValue||"cancel"),{once:true}); dlg.showModal(); });
+  }
+  _carryMessage(plan,saved,old){
+    const C=USER_SETTINGS.strings.change, out=[];
+    if(plan){
+      if(plan.done.length) out.push(C.carried(plan.done.length)); else if(plan.list.length) out.push(C.listed(plan.list.length));
+      if(plan.lost.length) out.push(C.redo(C.chars(plan.lost)));
+      if(plan.missing.length) out.push(C.missing(C.chars(plan.missing)));
+    }
+    if(saved) out.push(C.saved(saved,old));
+    return out.map(t=>t.replace(/&/g,"&amp;").replace(/</g,"&lt;")).join("<br>");
+  }
   async loadFontBuffer(fileName,buf,opts={}){
-    let name=fileName;
+    if(this._changingFont) return;
+    this._changingFont=true;
+    try{ return await this._openFontBuffer(fileName,buf,opts); }
+    finally{ this._changingFont=false; this._syncPresetSelect(); }
+  }
+  async _openFontBuffer(fileName,buf,opts){
+    let name=fileName, plan=null, saved="";
+    const oldName=this.fontName;
     try{
       if(TTFFont.isCollection(buf)){
         const faces=TTFFont.listCollectionFaces(buf);
@@ -3947,10 +4114,18 @@ class App{
         name=fileName.replace(/\.[^.]+$/,"")+"-"+faceTag+".ttf";
       }
       this.$("facePick").style.display="none";
-      this.font=new TTFFont(buf);
+      let next=new TTFFont(buf);
+      if(this.font&&!opts.fresh&&(this.font.editedGlyphs.size||this.worklist.length)){
+        plan=await this._planCarry(next);
+        const choice=plan.edited?await this._askFontChange(name,plan):"carry";
+        if(choice==="cancel"){ this.$("fontBanner").innerHTML=this._fontNotice||""; return; }
+        if(choice==="fresh"||plan.lostCount) saved=this.saveProject();
+        if(choice==="fresh"){ plan=null; next=new TTFFont(buf); this.targetChar=""; }
+      }
+      this.font=next;
       this.fontName=name; this.fontPath=opts.path||null; this.fontBuf=buf; this._batchExtra=[]; this._batchChecked=null;
-      { const sel=this.$("presetSelect"); sel.value=this.fontPath||""; if(sel.value!==(this.fontPath||"")) sel.value=""; }
-      this.recipes=new Map(); this.history.reset(); this.worklist=[]; this.gaijiMap=new Map();
+      this.recipes=new Map(); this.history.reset(); this.worklist=plan?plan.list:[]; this.gaijiMap=new Map();
+      if(plan) for(const x of plan.done) this.recipes.set(x.gid,x.recipe);
       this.exportInfo=null; this.exportOpts=null;
       this.$("fileState").textContent=name; this.$("fileState").title=name; this.$("fontMeta").textContent=USER_SETTINGS.strings.fontMeta(this.font.numGlyphs);
       this.toggleFontDetail(false);
@@ -3961,7 +4136,7 @@ class App{
       const lic=this.font.licenseInfo();
       if(lic.level==="ng") msg+=`<div class="banner err" style="margin-top:8px">${USER_SETTINGS.strings.licenseNg}</div>`;
       else if(lic.level==="warn") msg+=`<div class="banner warn" style="margin-top:8px">${USER_SETTINGS.strings.licenseWarn(lic.label)}</div>`;
-      this.$("fontBanner").innerHTML=msg;
+      this.$("fontBanner").innerHTML=this._fontNotice=msg;
       this.$("exportBtn").disabled=false;
       this.$("exportGaijiBtn").disabled=false;
       this.editor.clear();
@@ -3969,13 +4144,15 @@ class App{
       this.targetChar=""; this.targetGid=-1; this.editor.upm=0; this.donorChar=""; this.donorGid=-1; this.donorContours=[]; this.donorSel=new Set(); this.renderDonorContours();
       this.banner("bulkBanner",null); this.banner("targetBanner",null);
       if(reopen) this.openTarget(reopen); else { this.editor.draw(); this.updateCandidates(); this.refreshEdited(); this.syncPanels(); }
+      const note=this._carryMessage(plan,saved,oldName);
+      this.banner("exportBanner",note?"ok":null,note);
     }catch(err){
+      const S=USER_SETTINGS.strings, map={CFF:S.unsupportedCFF,TTC:S.unsupportedTTC,NOGLYF:S.noGlyf}, reason=map[err&&err.code]||S.parseFail;
+      if(this.font&&this.fontName===oldName){ this.banner("fontBanner","err",reason+"<br>"+S.change.kept); return; }
       this.font=null; this.targetChar=""; this.targetGid=-1; this.editor.upm=0; this.editor.clear();
       this.$("fileState").textContent=USER_SETTINGS.strings.noFont; this.$("fontMeta").textContent=""; this.toggleFontDetail(true); this.updateCandidates(); this.refreshEdited();
        this.$("exportBtn").disabled=true; this.$("exportGaijiBtn").disabled=true;
-      const S=USER_SETTINGS.strings;
-      const map={CFF:S.unsupportedCFF,TTC:S.unsupportedTTC,NOGLYF:S.noGlyf};
-      this.banner("fontBanner","err", map[err&&err.code] || S.parseFail);
+      this.banner("fontBanner","err",reason);
     }
   }
   // ORIGIN OF GLYPHS
@@ -4137,7 +4314,8 @@ class App{
 
   openTarget(text,ext=null){
     if(!this.font){ this.banner("targetBanner","warn",USER_SETTINGS.strings.needFontFirst); return; }
-    const raw=(text||this.$("targetInput").value).replace(/U\+([0-9A-F]{4,5})/gi,(m,h)=>String.fromCodePoint(parseInt(h,16))); if(!raw) return;
+    const raw=(text||this.$("targetInput").value).replace(/U\+([0-9A-F]{4,5})/gi,(m,h)=>String.fromCodePoint(parseInt(h,16)));
+    if(!raw.trim()){ this.banner("targetBanner","warn",USER_SETTINGS.strings.charEmpty); this.$("targetInput").focus(); return; }
     if(!ext && ExtGlyphs.supports(this.font) && [...raw].some(c=>{ const cp=c.codePointAt(0); return ExtGlyphs.isKanji(cp)&&!this.font.cmapMap.has(cp); })) return this._openWithExt(raw,text);
     const prevChar=this.targetChar, before=this.worklist.length;
     this.banner("bulkBanner",null);
@@ -4151,7 +4329,7 @@ class App{
       if(seen.has(cp)) continue; seen.add(cp); cps.push(cp);
     }
     if(!cps.length&&ext&&ext.notes.length){ this.banner("targetBanner","warn",ext.notes.join("<br>")); return; }
-    if(!cps.length){ this.banner("targetBanner","err", missing.length?`未収録: ${missing.join("")}`:USER_SETTINGS.strings.charMissing(raw)); return; }
+    if(!cps.length){ const S=USER_SETTINGS.strings; this.banner("targetBanner","warn",missing.length?S.charAbsent(missing):S.kanjiOnly); return; }
     for(const cp of cps){ this.addToWorklist(cp); this._activateAdded(cp); }
     const cp0=cps[0]; const ch0=String.fromCodePoint(cp0); const gid=this.font.cmapMap.get(cp0);
     this.targetChar=ch0; this.targetGid=gid;
@@ -4169,7 +4347,7 @@ class App{
     const S=USER_SETTINGS.strings, grid=this.$("candGrid");
     const empty=(t)=>{ grid.innerHTML=`<div class="empty">${t}</div>`; };
     if(!this.font || this.targetGid<0){ this.$("tabCand").textContent=S.candTab(null); empty(S.candWait); return 0; }
-    grid.innerHTML="";
+    grid.innerHTML=""; this._candRows=[];
     const cp=this.targetChar.codePointAt(0);
     const list=this._candidateList(cp);
     this.$("tabCand").textContent=S.candTab(list.length);
@@ -4181,16 +4359,28 @@ class App{
       const cv=document.createElement("canvas");
       const info=document.createElement("div"); info.className="cinfo";
       info.innerHTML=`<div class="chead"><span class="cch">${c.ch}</span><span class="ctag">${c.tag}</span></div>`;
-      const rep=document.createElement("button"); rep.className="btn accent rep"; rep.textContent="この字に置換";
-      const bor=document.createElement("button"); bor.className="btn bor"; bor.textContent="部品を借りる";
-      rep.onclick=()=>this.applyCandidateReplace(c.gid,c.recipe);
+      const rep=document.createElement("button"); rep.className="btn accent rep";
+      const bor=document.createElement("button"); bor.className="btn bor"; bor.textContent="部品だけ借りる";
+      rep.onclick=()=>{ if(rep.getAttribute("aria-disabled")!=="true") this.applyCandidateReplace(c.gid,c.recipe); };
       bor.onclick=()=>this.borrowGid(c.gid,c.ch);
       const act=document.createElement("div"); act.className="cact"; act.append(rep,bor); info.appendChild(act);
       row.appendChild(cv); row.appendChild(info);
       grid.appendChild(row);
       this.drawGlyphMini(cv, this.font._rawContours(c.gid,0), 66);
+      this._candRows.push({gid:c.gid,row,rep});
     }
+    this._syncCandUse();
     return list.length;
+  }
+  _syncCandUse(){
+    if(!this.font||this.targetGid<0) return;
+    const S=USER_SETTINGS.strings, cs=this.font.editedGlyphs.get(this.targetGid);
+    let found=false;
+    for(const {gid,row,rep} of this._candRows||[]){
+      const using=!found&&!!cs&&cs.length>0&&this._sameContours(cs,this.font._rawContours(gid,0));
+      found=found||using;
+      row.classList.toggle("using",using); rep.setAttribute("aria-disabled",String(using)); rep.textContent=using?S.candUsing:S.candUse;
+    }
   }
   _vsLabel(vs){ if(vs>=0xE0100&&vs<=0xE01EF) return "VS"+(vs-0xE0100+17); if(vs>=0xFE00&&vs<=0xFE0F) return "VS"+(vs-0xFE00+1); return "U+"+vs.toString(16).toUpperCase(); }
   drawGlyphMini(cv, contours, size=52){
@@ -4377,6 +4567,7 @@ class App{
   refreshEdited(){
     this.schedulePreview();
     this._renderWorklist();
+    this._syncCandUse();
     this.updateFlow();
   }
   _renderOriginFilter(counts,total){
@@ -4617,11 +4808,16 @@ class App{
   }
   _renderExportSummary(flags){
     const S=USER_SETTINGS.strings, where={name:null,sub:null,metrics:"expDetMetrics",em:"expDetMetrics",cp:"expDetCp",reg:"expDetStyle",lic:"expDetLic"};
-    const bad=Object.keys(where).filter(k=>flags[k]);
-    const box=this.$("expSummary"); box.className="exp-sum "+(bad.length?"bad":"ok");
+    const bad=Object.keys(where).filter(k=>flags[k]), left=this._todoList().map(cp=>String.fromCodePoint(cp)), todo=left.filter(ch=>{ const list=this._candidateList(ch.codePointAt(0)); return list.length?list.some(c=>c.basis!=="variant"):this._partHints(ch).length>0; }), same=left.filter(ch=>!todo.includes(ch));
+    const box=this.$("expSummary"); box.className="exp-sum "+(bad.length?"bad":todo.length?"todo":"ok");
     box.innerHTML=bad.length
       ? `<b>！ ${S.checkBad(bad.length)}</b><ul>${bad.map(k=>`<li>${S.checks[k]}${where[k]?`<button data-open="${where[k]}">設定を開く</button>`:""}</li>`).join("")}</ul>`
-      : `<b>✓ ${S.checkOk}</b><span>${S.checkOkText}</span>`;
+      : todo.length?`<b>！ ${S.todoHead(todo.length)}</b>`:`<b>✓ ${S.checkOk}</b><span>${S.checkOkText}</span>`;
+    if(todo.length){
+      box.insertAdjacentHTML("beforeend",`<div class="exp-todo"><span>${bad.length?S.todoHead(todo.length)+"。":""}${S.todoText(todo)}</span><button>${S.todoOpen(todo[0])}</button></div>${bad.length?"":`<span>${S.todoSettings}</span>`}`);
+      box.querySelector(".exp-todo button").onclick=()=>{ this.$("expCancel").click(); this.openTarget(todo[0]); };
+    }
+    if(same.length) box.insertAdjacentHTML("beforeend",`<span class="exp-origin">${S.todoNone(same)}</span>`);
     box.insertAdjacentHTML("beforeend",`<span class="exp-origin">${S.originCount(this._originCounts())}</span>`);
     box.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{ const d=this.$(b.dataset.open); d.open=true; d.scrollIntoView({block:"start"}); });
     for(const id of ["expDetMetrics","expDetCp","expDetStyle","expDetLic"]){
@@ -4761,7 +4957,7 @@ class App{
     this.exportOpts=Object.assign({},this.exportOpts||{},{withJson,withTte,withChars,withReport,withLicense,pairBold:this.$("expPairBold").checked,sampleText:this.$("smpText").value,batchKeys:[...(this._batchChecked||[])].filter(k=>k.startsWith("p:"))});
     const batch=this._batchSelection(), total=batch.length+1;
     this.$("exportOverlay").classList.remove("show");
-    this._exporting=true; this.$("exportBtn").disabled=true; this.savedFiles=[]; this._batchRows=[];
+    this._exporting=true; this._stopExport=false; this.$("exportBtn").disabled=true; this.savedFiles=[]; this._batchRows=[];
     try{
       this.banner("exportBanner",null);
       await this._exportProgress(0,total,this.fontName);
@@ -4779,8 +4975,16 @@ class App{
     } finally { this._exporting=false; this.$("exportBtn").disabled=!this.font; this._clearProgress(); }
   }
   async _exportProgress(done,total,name){
-    this._clearProgress();
-    this.$("exportBanner").insertAdjacentHTML("afterbegin",`<div class="progress" id="exportProgress"><b>${done} / ${total}</b><progress max="${total}" value="${done}"></progress><span>${USER_SETTINGS.strings.exporting(name).replace(/[&<>]/g,"")}</span></div>`);
+    const S=USER_SETTINGS.strings;
+    let box=this.$("exportProgress");
+    if(!box){
+      this.$("exportBanner").insertAdjacentHTML("afterbegin",`<div class="progress" id="exportProgress"><b></b><progress></progress><span></span>${total>1?`<button class="btn ghost" id="exportStop">${S.batchStop}</button>`:""}</div>`);
+      box=this.$("exportProgress");
+      const stop=this.$("exportStop"); if(stop) stop.onclick=()=>{ this._stopExport=true; stop.disabled=true; stop.textContent=S.batchStopping; };
+    }
+    box.querySelector("b").textContent=`${done} / ${total}`;
+    const bar=box.querySelector("progress"); bar.max=total; bar.value=done;
+    box.querySelector("span").textContent=S.exporting(name);
     await this._paint();
   }
   _clearProgress(){ const p=this.$("exportProgress"); if(p) p.remove(); }
@@ -4982,10 +5186,11 @@ class App{
   async _runBatch(info,items,mainOk){
     const ctx=this._batchCtx(info);
     const lines=[];
-    let n=0, failed=0; const notes=[];
+    let n=0, failed=0, rest=[]; const notes=[];
     for(const it of items){
       const label=it.label;
       await this._exportProgress(++n,items.length+1,label);
+      if(this._stopExport){ rest=items.slice(n-1).map(x=>x.label); break; }
       try{
         const buf=it.file?await it.file.arrayBuffer():await this._fetchFontPath(it.path);
         const r=await this._buildWeightFont(buf,label,info,ctx);
@@ -4996,9 +5201,9 @@ class App{
         (r.review.length?notes:lines).push(`${label} → ${r.outName}（${r.done}字${r.review.length?`、要確認 ${r.review.join("")}`:""}）`);
       }catch(err){ failed++; notes.push(`${label}：読み込めませんでした`); }
     }
-    const S=USER_SETTINGS.strings, bad=notes.length>0;
+    const S=USER_SETTINGS.strings, bad=notes.length>0, saved=n-(rest.length?1:0)+(mainOk?1:0)-failed;
     this._clearProgress();
-    this.$("exportBanner").insertAdjacentHTML("afterbegin",`<details class="banner ${bad?"warn":"ok"}" ${bad?"open":""}><summary><b>${S.batchDone(items.length+(mainOk?1:0)-failed,items.length+1)}</b>${bad?S.batchCheck:""}</summary>${(bad?notes:[]).concat(lines).map(l=>l.replace(/[&<>]/g,"")).join("<br>")}</details>`);
+    this.$("exportBanner").insertAdjacentHTML("afterbegin",`<details class="banner ${bad||rest.length?"warn":"ok"}" ${bad?"open":""}><summary><b>${rest.length?S.batchStopped(saved,items.length+1,rest).replace(/[&<>]/g,""):S.batchDone(saved,items.length+1)}</b>${bad?S.batchCheck:""}</summary>${(bad?notes:[]).concat(lines).map(l=>l.replace(/[&<>]/g,"")).join("<br>")}</details>`);
     this.$("exportBanner").scrollTop=0;
   }
   doExport(opts={}){
@@ -5006,7 +5211,7 @@ class App{
     if(this.font.editedGlyphs.size===0){ this.banner("exportBanner","warn",USER_SETTINGS.strings.exportNoEdit); return; }
     let out;
     try{ out=this.font.export(); }
-    catch(err){ this.banner("exportBanner","err","書き出し処理でエラー: "+(err&&err.message||err)); return; }
+    catch(err){ this.banner("exportBanner","err",USER_SETTINGS.strings.exportError(String(err&&err.message||err).replace(/[&<>]/g,""))); return; }
     if(!this._selfCheck(out)){ this.banner("exportBanner","err",USER_SETTINGS.strings.exportSelfFail); return; }
     const base=this._exportBase();
     const stamp=opts.stamp||this._stamp();
@@ -5080,6 +5285,7 @@ class App{
   doExportGaiji(opts={}){
     const G=USER_SETTINGS.gaiji;
     if(!this.font){ this.banner("gaijiBanner","warn",G.needFont); return; }
+    if(this.font.licenseInfo().level==="ng"){ this.banner("gaijiBanner","err",G.licenseNg); return; }
     if(this.font.editedGlyphs.size===0){ this.banner("gaijiBanner","warn",G.noEdit); return; }
     if(!this._syncGaijiMap()){ this.banner("gaijiBanner","err",G.full); return; }
     let gf;
@@ -5223,18 +5429,29 @@ class App{
   }
   saveProject(){
     if(!this.font){ return; }
-    const blob=new Blob([JSON.stringify(this._projectData())],{type:"application/json"});
-    this._downloadBlob(blob,(this.fontName||"kyujitai").replace(/\.[^.]+$/,"")+"-work.json");
+    const blob=new Blob([JSON.stringify(this._projectData())],{type:"application/json"}), name=(this.fontName||"kyujitai").replace(/\.[^.]+$/,"")+"-work.json";
+    this._downloadBlob(blob,name);
+    return name;
+  }
+  async _readProject(file){
+    let data=null;
+    try{ data=JSON.parse(await file.text()); }catch(e){}
+    const isMap=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
+    if(isMap(data)&&(isMap(data.glyphs)||isMap(data.recipes))) return data;
+    this.banner("exportBanner","err",USER_SETTINGS.strings.project.invalid);
+    return null;
   }
   async loadProject(file){
+    const P=USER_SETTINGS.strings.project;
     if(!this.font){ this.banner("exportBanner","warn",USER_SETTINGS.strings.needFontFirst); return; }
+    const data=await this._readProject(file); if(!data) return;
     try{
-      const data=JSON.parse(await file.text());
       await this._ensureExt(this.font,this._projectCps(data));
-      const applied=this._applyProjectData(data);
-      this.banner("exportBanner","ok",`作業を読み込みました（${applied} 字を復元）`);
+      const applied=this._applyProjectData(data), other=data.font&&data.font!==this.fontName, safe=t=>String(t).replace(/[&<>]/g,"");
+      if(!applied) this.banner("exportBanner","warn",P.none);
+      else this.banner("exportBanner",other?"warn":"ok",P.loaded(applied)+(other?"<br>"+P.otherFont(safe(data.font),safe(this.fontName)):""));
       if(this.targetGid>=0) this._reloadTargetFromFont(this.targetGid);
-    }catch(e){ this.banner("exportBanner","err","作業ファイルを読み込めませんでした。"); }
+    }catch(e){ this.banner("exportBanner","err",P.failed); }
   }
   /** 作業データ（_projectData の形式）を開いているフォントに当てはめる。戻り値＝復元した字数 */
   _applyProjectData(data){
@@ -5286,8 +5503,8 @@ class App{
   }
   async reuseProject(file){
     if(!this.font){ this.banner("exportBanner","warn",USER_SETTINGS.strings.needFontFirst); return; }
+    const data=await this._readProject(file); if(!data) return;
     try{
-      const data=JSON.parse(await file.text());
       await this._ensureExt(this.font,this._projectCps(data));
       const {results,review}=this._replayRecipes(this.font,data);
       let applied=0;
@@ -5296,7 +5513,7 @@ class App{
       this.refreshEdited();
       this.banner("exportBanner","ok",USER_SETTINGS.strings.reuseDone(applied,review.length)+(review.length?`（要確認: ${review.join("")}）`:""));
       if(this.targetGid>=0) this._reloadTargetFromFont(this.targetGid);
-    }catch(e){ this.banner("exportBanner","err","履歴ファイルを読み込めませんでした。"); }
+    }catch(e){ this.banner("exportBanner","err",USER_SETTINGS.strings.project.failed); }
   }
 }
 
@@ -5316,7 +5533,7 @@ class KyujitaiApi{
     const hit=(await this.fonts()).fonts.find(f=>f.path===name||key(f.name)===key(name)||key(f.path.split("/").pop().replace(/\.[^.]+$/,""))===key(name));
     if(!hit) throw new Error(E.font(name));
     app.targetChar=""; app.targetGid=-1;
-    await app.loadPreset(hit.path);
+    await app.loadPreset(hit.path,{fresh:true});
     if(!app.font||app.fontPath!==hit.path) throw new Error(E.fontLoad(name));
     return {font:hit.name,path:hit.path,glyphs:app.font.numGlyphs};
   }
@@ -5457,7 +5674,7 @@ class KyujitaiApi{
   }
   _checkResult(){
     const app=this._app, box=app.$("expSummary"), valid=app._validEnName(app.$("expNewFamily").value);
-    return {passed:box.classList.contains("ok")&&valid&&!app._licBlocked,problems:[...box.querySelectorAll("li")].map(li=>li.firstChild.textContent),name:app.$("expNewFamily").value,weights:app._batchSelection().map(c=>c.label)};
+    return {passed:!box.classList.contains("bad")&&valid&&!app._licBlocked,problems:[...box.querySelectorAll("li")].map(li=>li.firstChild.textContent),name:app.$("expNewFamily").value,weights:app._batchSelection().map(c=>c.label)};
   }
   async _base64(blob){ return new Promise(res=>{ const r=new FileReader(); r.onload=()=>res(r.result.split(",")[1]); r.readAsDataURL(blob); }); }
 }
