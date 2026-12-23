@@ -233,6 +233,8 @@ input::placeholder{color:var(--ink-faint);opacity:1}
 .cand .cch{font-size:22px;line-height:1.1}
 .cand .ctag{font-size:12px;line-height:1.25;color:var(--ink-dim)}
 .cand .cact{display:flex;gap:6px}
+.cand.using{border-color:var(--ok-ink)}
+.cand .btn[aria-disabled="true"]{background:var(--ok-soft);color:var(--ok-ink);cursor:default}
 .cand .btn{flex:1;min-height:32px;padding:3px 4px;font-size:12px;white-space:nowrap}
 
 .parts-group-title{font-size:12px;color:var(--donor-ink);margin:14px 0 8px;font-weight:600}
@@ -453,10 +455,11 @@ details.exp-sec{padding:0}
 .exp-sum{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--line)}
 .exp-sum.ok{background:var(--ok-soft);color:var(--ok-ink)}
 .exp-sum.bad{background:var(--danger-soft);color:var(--danger)}
+.exp-sum.todo{background:var(--warn-soft);color:var(--on-warn-soft)}
 .exp-sum b{font-size:14px}
 .exp-sum ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:13px}
-.exp-sum li{display:flex;align-items:center;gap:10px}
-.exp-sum li button{border:none;border-radius:8px;min-height:26px;padding:0 10px;background:var(--panel);color:var(--ink);font-size:12px}
+.exp-sum li,.exp-todo{display:flex;align-items:center;gap:10px;font-size:13px}
+.exp-sum li button,.exp-todo button{flex:none;border:none;border-radius:8px;min-height:26px;padding:0 10px;background:var(--panel);color:var(--ink);font-size:12px}
 .exp-foot{display:flex;gap:8px;padding:12px 22px 16px;border-top:1px solid var(--line);flex:none}
 .exp-foot .btn{width:auto;flex:1;min-height:40px;font-size:14px}
 
@@ -1064,7 +1067,7 @@ a.link:hover{text-decoration:underline}
   <div class="modal exp-modal">
     <div class="exp-head">
       <h2>書き出し</h2>
-      <p class="hint" style="margin:2px 0 0">結果が「問題なし」なら、そのまま書き出せます。</p>
+      <p class="hint" style="margin:2px 0 0">結果が「問題なし」なら、そのまま書き出せます。旧字体にしていない字が残っているときも、ここに出ます。</p>
     </div>
     <div class="exp-body">
       <div class="exp-sum" id="expSummary" role="status"></div>
@@ -1411,6 +1414,8 @@ const USER_SETTINGS = {
     exporting:(n)=>`書き出し中：${n}`,
     batchDone:(a,b)=>`書き出しが終わりました（フォント ${a} / ${b} 個）`,
     batchCheck:" 確認が必要なものがあります",
+    candUse:"この字に置換", candUsing:"✓ 使用中",
+    todoHead:(n)=>`旧字体にできる字が ${n}字、未編集のままです`, todoText:(a)=>`「${a.slice(0,20).join("")}」${a.length>20?"など":""}は、元の字形のまま書き出されます。`, todoNone:(a)=>`旧字体の登録がない「${a.slice(0,20).join("")}」${a.length>20?"など":""}は、元の字形のまま書き出します。`, todoOpen:(c)=>`「${c}」を直す`, todoSettings:"設定に問題はありません。このまま書き出すこともできます。",
     checkOk:"問題なし", checkBad:(n)=>`要確認 ${n}件`, checkOkText:"Word / PowerPoint 向けの設定になっています。",
     checks:{
       name:"新しいフォント名を半角英数字で入力してください。",
@@ -4261,7 +4266,7 @@ class App{
     const S=USER_SETTINGS.strings, grid=this.$("candGrid");
     const empty=(t)=>{ grid.innerHTML=`<div class="empty">${t}</div>`; };
     if(!this.font || this.targetGid<0){ this.$("tabCand").textContent=S.candTab(null); empty(S.candWait); return 0; }
-    grid.innerHTML="";
+    grid.innerHTML=""; this._candRows=[];
     const cp=this.targetChar.codePointAt(0);
     const list=this._candidateList(cp);
     this.$("tabCand").textContent=S.candTab(list.length);
@@ -4273,16 +4278,28 @@ class App{
       const cv=document.createElement("canvas");
       const info=document.createElement("div"); info.className="cinfo";
       info.innerHTML=`<div class="chead"><span class="cch">${c.ch}</span><span class="ctag">${c.tag}</span></div>`;
-      const rep=document.createElement("button"); rep.className="btn accent rep"; rep.textContent="この字に置換";
+      const rep=document.createElement("button"); rep.className="btn accent rep";
       const bor=document.createElement("button"); bor.className="btn bor"; bor.textContent="部品を借りる";
-      rep.onclick=()=>this.applyCandidateReplace(c.gid,c.recipe);
+      rep.onclick=()=>{ if(rep.getAttribute("aria-disabled")!=="true") this.applyCandidateReplace(c.gid,c.recipe); };
       bor.onclick=()=>this.borrowGid(c.gid,c.ch);
       const act=document.createElement("div"); act.className="cact"; act.append(rep,bor); info.appendChild(act);
       row.appendChild(cv); row.appendChild(info);
       grid.appendChild(row);
       this.drawGlyphMini(cv, this.font._rawContours(c.gid,0), 66);
+      this._candRows.push({gid:c.gid,row,rep});
     }
+    this._syncCandUse();
     return list.length;
+  }
+  _syncCandUse(){
+    if(!this.font||this.targetGid<0) return;
+    const S=USER_SETTINGS.strings, cs=this.font.editedGlyphs.get(this.targetGid);
+    let found=false;
+    for(const {gid,row,rep} of this._candRows||[]){
+      const using=!found&&!!cs&&cs.length>0&&this._sameContours(cs,this.font._rawContours(gid,0));
+      found=found||using;
+      row.classList.toggle("using",using); rep.setAttribute("aria-disabled",String(using)); rep.textContent=using?S.candUsing:S.candUse;
+    }
   }
   _vsLabel(vs){ if(vs>=0xE0100&&vs<=0xE01EF) return "VS"+(vs-0xE0100+17); if(vs>=0xFE00&&vs<=0xFE0F) return "VS"+(vs-0xFE00+1); return "U+"+vs.toString(16).toUpperCase(); }
   drawGlyphMini(cv, contours, size=52){
@@ -4469,6 +4486,7 @@ class App{
   refreshEdited(){
     this.schedulePreview();
     this._renderWorklist();
+    this._syncCandUse();
     this.updateFlow();
   }
   _renderOriginFilter(counts,total){
@@ -4709,11 +4727,16 @@ class App{
   }
   _renderExportSummary(flags){
     const S=USER_SETTINGS.strings, where={name:null,sub:null,metrics:"expDetMetrics",em:"expDetMetrics",cp:"expDetCp",reg:"expDetStyle",lic:"expDetLic"};
-    const bad=Object.keys(where).filter(k=>flags[k]);
-    const box=this.$("expSummary"); box.className="exp-sum "+(bad.length?"bad":"ok");
+    const bad=Object.keys(where).filter(k=>flags[k]), left=this._todoList().map(cp=>String.fromCodePoint(cp)), todo=left.filter(ch=>{ const list=this._candidateList(ch.codePointAt(0)); return list.length?list.some(c=>c.basis!=="variant"):this._partHints(ch).length>0; }), same=left.filter(ch=>!todo.includes(ch));
+    const box=this.$("expSummary"); box.className="exp-sum "+(bad.length?"bad":todo.length?"todo":"ok");
     box.innerHTML=bad.length
       ? `<b>！ ${S.checkBad(bad.length)}</b><ul>${bad.map(k=>`<li>${S.checks[k]}${where[k]?`<button data-open="${where[k]}">設定を開く</button>`:""}</li>`).join("")}</ul>`
-      : `<b>✓ ${S.checkOk}</b><span>${S.checkOkText}</span>`;
+      : todo.length?`<b>！ ${S.todoHead(todo.length)}</b>`:`<b>✓ ${S.checkOk}</b><span>${S.checkOkText}</span>`;
+    if(todo.length){
+      box.insertAdjacentHTML("beforeend",`<div class="exp-todo"><span>${bad.length?S.todoHead(todo.length)+"。":""}${S.todoText(todo)}</span><button>${S.todoOpen(todo[0])}</button></div>${bad.length?"":`<span>${S.todoSettings}</span>`}`);
+      box.querySelector(".exp-todo button").onclick=()=>{ this.$("expCancel").click(); this.openTarget(todo[0]); };
+    }
+    if(same.length) box.insertAdjacentHTML("beforeend",`<span class="exp-origin">${S.todoNone(same)}</span>`);
     box.insertAdjacentHTML("beforeend",`<span class="exp-origin">${S.originCount(this._originCounts())}</span>`);
     box.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{ const d=this.$(b.dataset.open); d.open=true; d.scrollIntoView({block:"start"}); });
     for(const id of ["expDetMetrics","expDetCp","expDetStyle","expDetLic"]){
@@ -5550,7 +5573,7 @@ class KyujitaiApi{
   }
   _checkResult(){
     const app=this._app, box=app.$("expSummary"), valid=app._validEnName(app.$("expNewFamily").value);
-    return {passed:box.classList.contains("ok")&&valid&&!app._licBlocked,problems:[...box.querySelectorAll("li")].map(li=>li.firstChild.textContent),name:app.$("expNewFamily").value,weights:app._batchSelection().map(c=>c.label)};
+    return {passed:!box.classList.contains("bad")&&valid&&!app._licBlocked,problems:[...box.querySelectorAll("li")].map(li=>li.firstChild.textContent),name:app.$("expNewFamily").value,weights:app._batchSelection().map(c=>c.label)};
   }
   async _base64(blob){ return new Promise(res=>{ const r=new FileReader(); r.onload=()=>res(r.result.split(",")[1]); r.readAsDataURL(blob); }); }
 }
